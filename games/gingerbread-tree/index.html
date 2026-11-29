@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Decorate the Gingerbread Tree: a cozy knit-art Christmas game. Drag ornaments onto the tree and make your own card.">
+<meta name="theme-color" content="#b32a40">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gingerbread Tree">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Decorate the Gingerbread Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a cream title card, then the night-sky stage with its tool row, and the decoration tray (beside the stage on wide screens, under it on phones). The card preview is a cream dialog over the page. */
+:root {
+  --navy: #0f1b45;
+  --navy-2: #1a2d6b;
+  --paper: #fff9ee;
+  --cream: #fbf1e1;
+  --ink: #4a2a1a;
+  --muted: #8a6a55;
+  --red: #c43a2f;
+  --red-deep: #8f2a22;
+  --green: #2f6040;
+  --green-deep: #1f4129;
+  --cookie: #b9722f;
+  --line: #d9b48a;
+  --good-bg: #e3efe6;
+  --bad-bg: #f6dcd8;
+  --font-display: 'Mountains of Christmas', 'Fredoka', Georgia, serif;
+  --font-body: 'Fredoka', system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: #b32a40 url(img/page_bg.jpg) center / cover fixed no-repeat;
+  color: var(--ink);
+  font: 500 15px/1.4 var(--font-body);
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.app { width: fit-content; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.card {
+  background: var(--paper); color: var(--ink);
+  border: 2px dashed var(--line); border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(91, 59, 42, 0.28);
+}
+.top { width: 0; min-width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+h1 { margin: 0; font: 700 26px/1.05 var(--font-display); color: var(--red); text-wrap: balance; }
+h1 span { color: var(--green); }
+h2 { margin: 0; font: 700 30px/1.05 var(--font-display); color: var(--red); }
+
+.snds, .tools { display: flex; gap: 6px; }
+.btn {
+  width: 46px; padding: 5px 0 4px; border-radius: 12px; border: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--green); color: var(--paper); cursor: pointer;
+  font: 600 10px/1 var(--font-body); letter-spacing: 0.03em;
+  box-shadow: 0 3px 0 var(--green-deep);
+}
+.btn svg { width: 20px; height: 20px; }
+.btn svg[hidden] { display: none; }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--green-deep); }
+.btn[aria-pressed="false"] { background: #b9a58c; box-shadow: 0 3px 0 #8f7c64; }
+.btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; transform: none; }
+.tools .btn { background: var(--cookie); box-shadow: 0 3px 0 #86521f; flex: 1 1 0; width: auto; min-width: 0; }
+.tools .btn:active:not(:disabled) { box-shadow: 0 1px 0 #86521f; }
+.btn:focus-visible, .ti:focus-visible, .play:focus-visible, .ghost:focus-visible, #signInput:focus-visible { outline: 3px solid var(--navy-2); outline-offset: 2px; }
+
+.work { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.stagecol { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: fit-content; max-width: 100%; }
+#c {
+  display: block;
+  width: max(240px, min(calc(100vw - 32px), 420px, calc((100dvh - 380px) * 0.75)));
+  height: auto; aspect-ratio: 360 / 480;
+  border-radius: 14px; background: var(--navy-2);
+  box-shadow: 0 6px 18px rgba(74, 42, 26, 0.4);
+  touch-action: none; cursor: grab;
+}
+#c.over { outline: 4px solid #ffd45a; outline-offset: -4px; }
+#c.grabbing { cursor: grabbing; }
+.tools, .cardrow { width: 0; min-width: 100%; }
+.play {
+  font: 700 26px/1 var(--font-display);
+  color: #fff; background: var(--red);
+  border: 0; border-radius: 999px; padding: 11px 30px 12px;
+  box-shadow: 0 4px 0 var(--red-deep); cursor: pointer; width: 100%;
+}
+.play:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--red-deep); }
+.ghost {
+  font: 600 15px/1 var(--font-body); color: var(--red); background: transparent;
+  border: 2px solid var(--red); border-radius: 999px; padding: 9px 22px; cursor: pointer;
+}
+
+.tray { width: 0; min-width: 100%; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tray.rm { outline: 3px dashed var(--red); outline-offset: -3px; background: var(--bad-bg); }
+.tray h3 { margin: 0; font: 700 22px/1 var(--font-display); color: var(--green); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+.ti {
+  position: relative; aspect-ratio: 1; min-width: 0; padding: 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: var(--cream); border: 2px solid #ead6b6; border-radius: 12px; cursor: grab;
+  touch-action: none; -webkit-touch-callout: none; color: var(--ink);
+}
+.ti:hover { border-color: var(--cookie); }
+.ti .ic { flex: 1; min-height: 0; position: relative; width: 100%; pointer-events: none; }
+.ti .ic img, .ti .ic canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; pointer-events: none; }
+.ti .nm { display: none; font: 600 10px/1.1 var(--font-body); text-align: center; pointer-events: none; }
+.hint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.3; }
+.rmnote { margin: 0; font: 600 13px/1.3 var(--font-body); color: var(--red); }
+
+.ghostimg { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -50%) rotate(-6deg); filter: drop-shadow(0 6px 6px rgba(8, 14, 40, 0.4)); }
+
+@media (min-width: 840px) {
+  #c { width: max(240px, min(440px, calc((100dvh - 230px) * 0.75))); }
+  .work { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .tray { order: -1; width: 330px; min-width: 0; flex: none; }
+  .grid { grid-template-columns: repeat(4, 1fr); }
+  .ti { aspect-ratio: auto; height: 78px; padding: 5px 3px 4px; }
+  .ti .nm { display: block; }
+  h1 { font-size: 30px; }
+}
+
+/* card dialog */
+.modal { position: fixed; inset: 0; z-index: 80; background: rgba(8, 14, 40, 0.72); display: flex; justify-content: center; align-items: safe center; padding: 16px; overflow-y: auto; }
+.dialog { width: 100%; max-width: 440px; margin-block: auto; padding: 0 16px 16px; text-align: center; overflow: hidden; }
+.dialog::before { content: ""; display: block; height: 10px; margin: 0 -16px 12px; background: repeating-linear-gradient(45deg, var(--red) 0 12px, #fff 12px 24px); }
+.dialog .view { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#cardImg { display: block; max-width: 100%; max-height: 56dvh; width: auto; height: auto; border-radius: 10px; box-shadow: 0 6px 18px rgba(74, 42, 26, 0.4); -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+.field { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 320px; text-align: left; }
+.field label { font: 600 12px/1 var(--font-body); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+#signInput { width: 100%; font: 500 16px var(--font-body); color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 9px 12px; -webkit-user-select: text; user-select: text; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; width: 100%; }
+.row .play { width: auto; font-size: 22px; padding: 10px 26px 11px; }
+.status { margin: 0; min-height: 1.3em; font-size: 14px; font-weight: 600; color: var(--green); }
+.status.err { color: var(--red); }
+.tip { margin: 0; font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .tray { transition: background 0.15s; }
+}
+</style>
+</head>
+<body>
+
+<main class="app">
+  <header class="top card">
+    <h1>Decorate the <span>Gingerbread Tree</span></h1>
+    <div class="snds">
+      <button class="btn" id="musicBtn" type="button" aria-pressed="true" aria-label="Music on">
+        <svg id="musicOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></svg>
+        <svg id="musicOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/><path d="M3 3l18 18"/></svg>
+        <span>Music</span>
+      </button>
+      <button class="btn" id="sfxBtn" type="button" aria-pressed="true" aria-label="Sounds on">
+        <svg id="sfxOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+        <svg id="sfxOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+        <span>Sounds</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="work">
+    <div class="stagecol">
+      <canvas id="c" width="360" height="480" role="img" aria-label="A gingerbread tree in a cozy room. Drag decorations onto it."></canvas>
+      <div class="tools" id="tools">
+        <button class="btn" id="smallBtn" type="button" disabled aria-label="Make the selected decoration smaller">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg><span>Smaller</span></button>
+        <button class="btn" id="bigBtn" type="button" disabled aria-label="Make the selected decoration bigger">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8M12 8v8"/></svg><span>Bigger</span></button>
+        <button class="btn" id="rotBtn" type="button" disabled aria-label="Turn the selected decoration">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19.5 4v4.5H15"/></svg><span>Turn</span></button>
+        <button class="btn" id="delBtn" type="button" disabled aria-label="Remove the selected decoration">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/></svg><span>Remove</span></button>
+        <button class="btn" id="undoBtn" type="button" disabled aria-label="Undo the last change">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2" transform="translate(0 -4)"/></svg><span>Undo</span></button>
+        <button class="btn" id="clearBtn" type="button" disabled aria-label="Clear all decorations">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg><span>Clear</span></button>
+      </div>
+      <div class="cardrow"><button class="play" id="cardBtn" type="button">Make my card</button></div>
+    </div>
+
+    <aside class="tray card" id="tray" aria-label="Decorations">
+      <h3>Decorations</h3>
+      <div class="grid" id="grid"></div>
+      <p class="hint" id="hint">Drag a decoration onto the tree, or tap it to hang one. Drag a decoration away to remove it.</p>
+      <p class="rmnote" id="rmnote" hidden>Let go here to remove it.</p>
+    </aside>
+  </div>
+</main>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="dialog card">
+    <div class="view">
+      <h2 id="mTitle">Your Christmas card</h2>
+      <img id="cardImg" alt="Your decorated gingerbread tree as a Christmas card" width="480" height="760">
+      <div class="field">
+        <label for="signInput">Signed by</label>
+        <input id="signInput" type="text" maxlength="24" autocomplete="off" placeholder="Your name (optional)">
+      </div>
+      <div class="row">
+        <button class="play" id="saveBtn" type="button">Save card</button>
+        <button class="ghost" id="closeBtn" type="button">Keep decorating</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <p class="tip" id="tip">You can also press and hold the card (or right-click it) to save the picture.</p>
+    </div>
+  </div>
+</div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const A = p => (window.__ASSETS && window.__ASSETS[p]) || p;   /* a downloaded copy carries its files inside the page */
+
+  const W = 360, H = 480, CX = 180;
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d');
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * DPR; cv.height = H * DPR;
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const DISPLAY = '"Mountains of Christmas", Georgia, serif';
+  const BODY = 'Fredoka, system-ui, sans-serif';
+  const STORE = 'gingerbread-tree-v2';
+
+  let dirty = true;
+  const touch = () => { dirty = true; };
+
+  /* ---------- Decoration kinds ---------- */
+  const LIGHT_COLORS = ['#ff4a3d', '#ffd24a', '#58b8ff', '#6fe08a', '#ff8bd0'];
+
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function bulb(g, color, tw) {   /* one glowing bulb, centered near its cap */
+    const glow = g.createRadialGradient(0, 4, 2, 0, 4, 22);
+    glow.addColorStop(0, color); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.save(); g.globalAlpha = 0.5 * tw; g.fillStyle = glow;
+    g.beginPath(); g.arc(0, 4, 22, 0, Math.PI * 2); g.fill(); g.restore();
+    g.fillStyle = '#8a7a52'; rr(g, -3.5, -9, 7, 6, 1.5); g.fill();
+    const body = g.createRadialGradient(-2, 1.5, 1, 0, 4, 8);
+    body.addColorStop(0, '#fff'); body.addColorStop(0.35, color); body.addColorStop(1, color);
+    g.globalAlpha = 0.72 + 0.28 * tw; g.fillStyle = body;
+    g.beginPath(); g.moveTo(-5, -3); g.bezierCurveTo(-9, 4, -6, 12, 0, 12); g.bezierCurveTo(6, 12, 9, 4, 5, -3); g.closePath(); g.fill();
+    g.globalAlpha = 1;
+  }
+  const twinkle = (t, p) => 0.65 + 0.35 * Math.sin(t * 3 + p);
+
+  const DEFS = [
+    { id: 'star', label: 'Knit star', file: 'star.png', size: 46, upright: true },
+    { id: 'cookie_star', label: 'Star cookie', file: 'cookie_star.png', size: 44, upright: true },
+    { id: 'ornament', label: 'Gold ball', file: 'ornament.png', size: 32 },
+    { id: 'ball_snow', label: 'Snowflake ball', file: 'ball_snow.png', size: 36 },
+    { id: 'ball_stripe', label: 'Green swirl ball', file: 'ball_stripe.png', size: 36 },
+    { id: 'ball_heart', label: 'Heart ball', file: 'ball_heart.png', size: 36 },
+    { id: 'teardrop', label: 'Drop ornament', file: 'teardrop.png', size: 38 },
+    { id: 'bow', label: 'Red bow', file: 'bow.png', size: 42 },
+    { id: 'bell', label: 'Bell', file: 'bell.png', size: 38 },
+    { id: 'heart_cookie', label: 'Heart', file: 'heart_cookie.png', size: 40 },
+    { id: 'cane_a', label: 'Candy cane', file: 'cane_a.png', size: 44 },
+    { id: 'lollipop', label: 'Lollipop', file: 'lollipop.png', size: 40 },
+    { id: 'ginger', label: 'Gingerbread man', file: 'ginger.png', size: 48, upright: true },
+    { id: 'snowman', label: 'Snowman', file: 'snowman.png', size: 48, upright: true },
+    { id: 'reindeer', label: 'Reindeer', file: 'reindeer.png', size: 46, upright: true },
+    { id: 'penguin', label: 'Penguin', file: 'penguin.png', size: 46, upright: true },
+    { id: 'hat', label: 'Santa hat', file: 'hat.png', size: 46 },
+    { id: 'mitten', label: 'Mitten', file: 'mitten.png', size: 40 },
+    { id: 'mini_tree', label: 'Little tree', file: 'mini_tree.png', size: 44 },
+    { id: 'stocking', label: 'Stocking', file: 'stocking.png', size: 50 },
+    { id: 'wreath', label: 'Wreath', file: 'wreath.png', size: 54, upright: true },
+    { id: 'house', label: 'Gingerbread house', file: 'gingerhouse.png', size: 58, upright: true },
+    { id: 'gift', label: 'Gift', file: 'gift_green.png', size: 46, upright: true },
+    { id: 'lights', label: 'Light string', w: 130, h: 40, upright: true, draw(g, t, it) {
+        const n = 7, wide = 124, sag = 16, y0 = -10;
+        g.strokeStyle = '#2f6040'; g.lineWidth = 1.8; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-wide / 2, y0);
+        g.quadraticCurveTo(0, y0 + sag * 2, wide / 2, y0); g.stroke();
+        for (let i = 0; i < n; i++) {
+          const u = i / (n - 1), x = -wide / 2 + wide * u, y = y0 + sag * 2 * u * (1 - u) * 1.0 * 1;
+          g.save(); g.translate(x, y + 7); g.scale(0.62, 0.62);
+          bulb(g, LIGHT_COLORS[i % LIGHT_COLORS.length], twinkle(t, it.p + i * 1.3));
+          g.restore();
+        }
+      } },
+    { id: 'bulb_red', label: 'Red light', w: 20, h: 26, color: LIGHT_COLORS[0] },
+    { id: 'bulb_gold', label: 'Gold light', w: 20, h: 26, color: LIGHT_COLORS[1] },
+  ];
+  const KIND = {};
+  for (const d of DEFS) {
+    KIND[d.id] = d;
+    if (d.color) {
+      d.upright = false;
+      d.draw = (g, t, it) => { g.translate(0, -3); bulb(g, d.color, twinkle(t, it.p)); };
+    }
+    if (d.file) {
+      d.w = d.h = d.size; d.ok = false;
+      d.img = new Image();
+      d.img.onload = () => {
+        const m = Math.max(d.img.naturalWidth, d.img.naturalHeight);
+        d.w = d.img.naturalWidth / m * d.size; d.h = d.img.naturalHeight / m * d.size;
+        d.ok = true; touch(); fillIcon(d);
+      };
+      d.img.src = A('img/' + d.file);
+    }
+  }
+
+  /* ---------- Stage art ---------- */
+  const bgImg = new Image(); bgImg.onload = touch; bgImg.src = A('img/stage_bg.jpg');
+  /* the knit gingerbread tree: 240 x 372 on the stage, trunk resting on the rug */
+  const TX = 60, TY = 84, TW = 240, TH = 372;
+  const treeI = new Image(); let mask = null;
+  treeI.onload = () => {
+    try {
+      const mc = document.createElement('canvas'); mc.width = 120; mc.height = 186;
+      const mg = mc.getContext('2d'); mg.drawImage(treeI, 0, 0, 120, 186);
+      mask = mg.getImageData(0, 0, 120, 186).data;
+    } catch (e) { mask = null; }
+    touch();
+  };
+  treeI.src = A('img/tree.png');
+  function onTree(x, y) {
+    if (!mask) return false;
+    const mx = Math.round((x - TX) / TW * 120), my = Math.round((y - TY) / TH * 186);
+    if (mx < 0 || my < 0 || mx >= 120 || my >= 186) return false;
+    return mask[(my * 120 + mx) * 4 + 3] > 200;
+  }
+  function drawTree(g) {
+    if (!treeI.complete || !treeI.naturalWidth) return;
+    g.fillStyle = 'rgba(70,28,6,0.34)'; g.beginPath(); g.ellipse(CX, TY + TH - 3, 112, 11, 0, 0, Math.PI * 2); g.fill();
+    g.drawImage(treeI, TX, TY, TW, TH);
+  }
+
+  /* warm dust drifting up past the fire light */
+  const motes = Array.from({ length: 22 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(0.8, 2), v: rand(5, 14), p: rand(0, 6) }));
+
+  /* ---------- State ---------- */
+  let items = [], sel = null, history = [], uid = 0, drag = null, modalOpen = false;
+  const STARTER = [
+    { k: 'star', x: 180, y: 90, s: 1.1, r: 0 },
+    { k: 'ball_snow', x: 150, y: 372, s: 1, r: 0 },
+    { k: 'ball_stripe', x: 214, y: 352, s: 1, r: 0 },
+    { k: 'ball_heart', x: 178, y: 262, s: 1, r: 0 },
+    { k: 'bell', x: 176, y: 196, s: 1, r: 0.05 },
+    { k: 'cane_a', x: 128, y: 405, s: 1, r: -0.2 },
+    { k: 'lights', x: 180, y: 300, s: 1.25, r: 0 }
+  ];
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) return a.filter(i => KIND[i.k]); }
+    } catch (e) { /* no storage */ }
+    return STARTER.map(i => Object.assign({ p: rand(0, 6.28) }, i));
+  }
+  items = load();
+  items.forEach(i => { i.id = ++uid; if (typeof i.p !== 'number') i.p = rand(0, 6.28); });
+
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(items)); } catch (e) { /* no storage */ } }
+  function snap() { history.push(JSON.stringify(items)); if (history.length > 60) history.shift(); }
+  function say(msg) { $('live').textContent = msg; }
+
+  const btns = { small: $('smallBtn'), big: $('bigBtn'), rot: $('rotBtn'), del: $('delBtn'), undo: $('undoBtn'), clear: $('clearBtn') };
+  function updateUI() {
+    const has = !!sel;
+    btns.small.disabled = btns.big.disabled = btns.rot.disabled = btns.del.disabled = !has;
+    btns.undo.disabled = history.length === 0;
+    btns.clear.disabled = items.length === 0;
+    touch();
+  }
+
+  /* ---------- Sound ---------- */
+  const Snd = (() => {
+    let ac = null, master, musicSw, music, sfx, musicOn = true, sfxOn = true, started = false, held = false, wired = false;
+    try { musicOn = localStorage.getItem('gt-music') !== 'off'; sfxOn = localStorage.getItem('gt-sfx') !== 'off'; } catch (e) { /* no storage */ }
+    const fq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+    /* the soundtrack: one mp3, looped, played through the music volume so it can fade in */
+    const song = new Audio(A('img/music.mp3'));
+    song.loop = true; song.preload = 'auto';
+    const playSong = () => { const p = song.play(); if (p && p.catch) p.catch(() => { /* blocked until the next tap */ }); };
+
+    function init() {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        ac = new AC();
+        master = ac.createGain(); master.connect(ac.destination);
+        musicSw = ac.createGain(); musicSw.gain.value = musicOn ? 1 : 0; musicSw.connect(master);
+        music = ac.createGain(); music.gain.value = 0; music.connect(musicSw);
+        sfx = ac.createGain(); sfx.gain.value = sfxOn ? 1 : 0; sfx.connect(master);
+        try { if (/^https?:$/.test(location.protocol) && !/^data:/.test(song.src)) { ac.createMediaElementSource(song).connect(music); wired = true; } } catch (e) { wired = false; }
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return true;
+    }
+    function partial(dest, f, t, dur, vol) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function note(dest, m, dur, vol) {
+      const t = ac.currentTime;
+      [[1, 1], [2, 0.38], [3, 0.14], [4, 0.05]].forEach(([mul, v]) => partial(dest, fq(m) * mul, t, Math.max(0.5, dur * 1.1), vol * v));
+    }
+    function tink(dest, v) {
+      const t = ac.currentTime, base = 2200 + Math.random() * 1600;
+      [1, 1.51, 2.02].forEach((mul, k) => partial(dest, base * mul, t, 0.32, v / (k + 1.5)));
+    }
+    function start() {   /* call from a viewer gesture */
+      if (!init()) return;
+      if (started) return;
+      started = true;
+      if (wired) { music.gain.setValueAtTime(0.0001, ac.currentTime); music.gain.setTargetAtTime(0.6, ac.currentTime, 0.8); } else song.volume = 0.6;
+      if (musicOn && !held) playSong();
+    }
+    function setMusic(v) {
+      musicOn = v;
+      try { localStorage.setItem('gt-music', v ? 'on' : 'off'); } catch (e) { /* no storage */ }
+      if (ac) musicSw.gain.setTargetAtTime(v ? 1 : 0, ac.currentTime, 0.05);
+      if (!v) song.pause();
+      else { if (!started) start(); else if (!held) playSong(); }
+    }
+    function setSfx(v) {
+      sfxOn = v;
+      try { localStorage.setItem('gt-sfx', v ? 'on' : 'off'); } catch (e) { /* no storage */ }
+      if (ac) sfx.gain.setTargetAtTime(v ? 1 : 0, ac.currentTime, 0.05);
+    }
+    function hold(v) {
+      held = v;
+      if (v) { song.pause(); if (ac) ac.suspend(); }
+      else { if (ac) ac.resume(); if (musicOn && started) playSong(); }
+    }
+    const safe = fn => (...a) => { try { if (ac && sfxOn) fn(...a); } catch (e) { /* ignore */ } };
+    const later = (fn, ms) => setTimeout(() => { try { fn(); } catch (e) { /* ignore */ } }, ms);
+    const place = safe(() => note(sfx, [79, 81, 84, 86, 88][Math.floor(Math.random() * 5)], 0.35, 0.07));
+    const sparkle = safe(() => { for (let k = 0; k < 5; k++) later(() => tink(sfx, 0.06), k * 55); });
+    const pop = safe(() => {
+      const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.14);
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.2);
+    });
+    const chime = safe(() => [72, 76, 79, 84].forEach((m, k) => later(() => note(sfx, m, 0.5, 0.07), k * 120)));
+    return { start, setMusic, setSfx, hold, isMusic: () => musicOn, isSfx: () => sfxOn, place, sparkle, pop, chime };
+  })();
+
+  /* ---------- Drawing ---------- */
+  function drawItem(g, it, t, selected) {
+    const K = KIND[it.k];
+    if (K.img && !K.ok) return;
+    g.save(); g.translate(it.x, it.y); g.rotate(it.r); g.scale(it.s, it.s);
+    if (K.img) {
+      g.shadowColor = 'rgba(8,14,40,0.38)'; g.shadowBlur = 5; g.shadowOffsetY = 2;
+      g.drawImage(K.img, -K.w / 2, -K.h / 2, K.w, K.h);
+    } else K.draw(g, t, it);
+    if (selected) {
+      g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+      g.lineWidth = 2 / it.s; g.setLineDash([6 / it.s, 4 / it.s]); g.strokeStyle = '#fff7d6';
+      rr(g, -K.w / 2 - 5, -K.h / 2 - 5, K.w + 10, K.h + 10, 7); g.fillStyle = 'rgba(255,247,214,0.1)'; g.fill(); g.stroke();
+    }
+    g.restore();
+  }
+  function drawScene(g, o) {
+    if (bgImg.complete && bgImg.naturalWidth) g.drawImage(bgImg, 0, 0, W, H);
+    else { g.fillStyle = '#6b3a1c'; g.fillRect(0, 0, W, H); }
+    drawTree(g);
+    for (const it of items) drawItem(g, it, o.t, o.ui && it === sel);
+    if (o.ui && !reduce) {
+      for (const m of motes) {
+        g.fillStyle = 'rgba(255,224,150,' + (0.25 + 0.4 * Math.abs(Math.sin(m.p))) + ')';
+        g.beginPath(); g.arc(m.x + Math.sin(m.p * 0.7) * 8, m.y, m.r, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!reduce) for (const m of motes) { m.y -= m.v * dt; m.p += dt; if (m.y < -4) { m.y = H + 4; m.x = rand(0, W); } }
+    if (!reduce || dirty) {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      drawScene(ctx, { t: reduce ? 0.7 : now / 1000, ui: true });
+      dirty = false;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- Changing the tree ---------- */
+  function treeSpot() {
+    for (let i = 0; i < 300; i++) {
+      const x = rand(TX + 14, TX + TW - 14), y = rand(TY + 24, TY + TH * 0.9);
+      if (onTree(x, y) && onTree(x - 14, y) && onTree(x + 14, y) && onTree(x, y - 14) && onTree(x, y + 14)) return { x, y };
+    }
+    const y = rand(150, 400);
+    return { x: CX + rand(-1, 1) * (20 + (y - 110) * 0.32), y };
+  }
+  function addItem(k, x, y) {
+    const K = KIND[k];
+    snap();
+    const it = { id: ++uid, k, x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12), s: 1, r: K.upright ? 0 : rand(-0.22, 0.22), p: rand(0, 6.28) };
+    items.push(it); sel = it; save(); updateUI();
+    (k === 'lights' || k.indexOf('bulb') === 0) ? Snd.sparkle() : Snd.place();
+    say(K.label + ' added.');
+  }
+  function removeItem(it) {
+    snap(); items.splice(items.indexOf(it), 1); if (sel === it) sel = null;
+    save(); updateUI(); Snd.pop(); say('Decoration removed.');
+  }
+  function scaleSel(f) { if (!sel) return; snap(); sel.s = clamp(sel.s * f, 0.5, 2.6); save(); updateUI(); }
+  function rotSel(d) { if (!sel) return; snap(); sel.r += d; save(); updateUI(); }
+  function undo() {
+    if (!history.length) return;
+    items = JSON.parse(history.pop()); sel = null; save(); updateUI(); say('Undone.');
+  }
+  function clearAll() {
+    if (!items.length) return;
+    snap(); items = []; sel = null; save(); updateUI(); Snd.pop(); say('Tree cleared. Undo brings it back.');
+  }
+  btns.small.addEventListener('click', () => scaleSel(0.88));
+  btns.big.addEventListener('click', () => scaleSel(1.14));
+  btns.rot.addEventListener('click', () => rotSel(Math.PI / 12));
+  btns.del.addEventListener('click', () => { if (sel) removeItem(sel); });
+  btns.undo.addEventListener('click', undo);
+  btns.clear.addEventListener('click', clearAll);
+
+  /* ---------- Dragging on the stage ---------- */
+  const toStage = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+  const outsideStage = (e, m) => { const r = cv.getBoundingClientRect(); return e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m; };
+  function hit(px, py) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i], K = KIND[it.k], dx = px - it.x, dy = py - it.y, c = Math.cos(-it.r), s = Math.sin(-it.r);
+      const lx = (dx * c - dy * s) / it.s, ly = (dx * s + dy * c) / it.s;
+      if (Math.abs(lx) <= K.w / 2 + 5 && Math.abs(ly) <= K.h / 2 + 5) return it;
+    }
+    return null;
+  }
+  const tray = $('tray');
+  function setRemoveZone(on) { tray.classList.toggle('rm', on); $('rmnote').hidden = !on; $('hint').hidden = on; }
+
+  cv.addEventListener('pointerdown', e => {
+    if (modalOpen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    Snd.start();
+    const p = toStage(e), h = hit(p.x, p.y);
+    if (!h) { sel = null; updateUI(); return; }
+    sel = h; items.splice(items.indexOf(h), 1); items.push(h);
+    drag = { it: h, dx: h.x - p.x, dy: h.y - p.y, before: JSON.stringify(items), moved: false, out: false };
+    cv.setPointerCapture(e.pointerId); cv.classList.add('grabbing'); updateUI(); e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = toStage(e), nx = p.x + drag.dx, ny = p.y + drag.dy;
+    if (Math.hypot(nx - drag.it.x, ny - drag.it.y) > 1.5) drag.moved = true;
+    drag.it.x = clamp(nx, 0, W); drag.it.y = clamp(ny, 0, H);
+    drag.out = drag.moved && outsideStage(e, 14);
+    setRemoveZone(drag.out); touch();
+  });
+  function endDrag() {
+    if (!drag) return;
+    const d = drag; drag = null; cv.classList.remove('grabbing'); setRemoveZone(false);
+    if (d.out) {
+      history.push(d.before); if (history.length > 60) history.shift();
+      items.splice(items.indexOf(d.it), 1); sel = null; Snd.pop(); say('Decoration removed.');
+    } else if (d.moved) { history.push(d.before); if (history.length > 60) history.shift(); Snd.place(); }
+    save(); updateUI();
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  let wheelTimer = null;
+  cv.addEventListener('wheel', e => {
+    if (!sel) return;
+    e.preventDefault();
+    if (!wheelTimer) snap();
+    clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheelTimer = null; save(); }, 600);
+    sel.s = clamp(sel.s * (e.deltaY < 0 ? 1.06 : 0.94), 0.5, 2.6); updateUI();
+  }, { passive: false });
+
+  /* ---------- Tray ---------- */
+  function iconCanvas(K, px) {
+    const c = document.createElement('canvas'); c.width = px * 2; c.height = px * 2; c.style.width = px + 'px'; c.style.height = px + 'px';
+    const g = c.getContext('2d'), s = (px * 2 * 0.88) / Math.max(K.w, K.h);
+    g.translate(px, px); g.scale(s, s); K.draw(g, 0.9, { p: 1.2, s: 1, r: 0, k: K.id });
+    return c;
+  }
+  function fillIcon(K) {
+    if (!K.slot || !K.img) return;
+    K.slot.textContent = '';
+    const im = new Image(); im.src = K.img.src; im.alt = ''; im.draggable = false; K.slot.appendChild(im);
+  }
+  const grid = $('grid');
+  for (const K of DEFS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ti'; b.dataset.k = K.id; b.setAttribute('aria-label', 'Hang ' + K.label); b.title = K.label;
+    const ic = document.createElement('span'); ic.className = 'ic';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = K.label;
+    b.append(ic, nm); grid.appendChild(b);
+    K.slot = ic;
+    if (K.file) fillIcon(K); else ic.appendChild(iconCanvas(K, 40));
+  }
+
+  let td = null;
+  function makeGhost(K) {
+    const s = cv.getBoundingClientRect().width / W;
+    let el;
+    if (K.img) { el = new Image(); el.src = K.img.src; el.style.width = K.w * s + 'px'; el.style.height = K.h * s + 'px'; el.alt = ''; }
+    else { el = iconCanvas(K, Math.round(Math.max(K.w, K.h) * s)); }
+    el.className = 'ghostimg'; el.draggable = false; document.body.appendChild(el); return el;
+  }
+  grid.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.ti');
+    if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); Snd.start();
+    const K = KIND[b.dataset.k];
+    b.setPointerCapture(e.pointerId);
+    td = { K, b, x: e.clientX, y: e.clientY, moved: false, ghost: makeGhost(K) };
+    td.ghost.style.left = e.clientX + 'px'; td.ghost.style.top = e.clientY + 'px';
+  });
+  grid.addEventListener('pointermove', e => {
+    if (!td) return;
+    td.ghost.style.left = e.clientX + 'px'; td.ghost.style.top = e.clientY + 'px';
+    if (Math.hypot(e.clientX - td.x, e.clientY - td.y) > 6) td.moved = true;
+    cv.classList.toggle('over', td.moved && !outsideStage(e, 0));
+  });
+  function endTray(e, cancelled) {
+    if (!td) return;
+    const d = td; td = null; d.ghost.remove(); cv.classList.remove('over');
+    if (cancelled) return;
+    if (d.moved) { if (!outsideStage(e, 0)) { const p = toStage(e); addItem(d.K.id, p.x, p.y); } }
+    else { const p = treeSpot(); addItem(d.K.id, p.x, p.y); }
+  }
+  grid.addEventListener('pointerup', e => endTray(e, false));
+  grid.addEventListener('pointercancel', e => endTray(e, true));
+  grid.addEventListener('click', e => {   /* keyboard activation only; pointer taps are handled above */
+    const b = e.target.closest('.ti');
+    if (b && e.detail === 0) { const p = treeSpot(); addItem(b.dataset.k, p.x, p.y); }
+  });
+
+  /* ---------- Keyboard ---------- */
+  window.addEventListener('keydown', e => {
+    if (modalOpen) { if (e.key === 'Escape') closeModal(); return; }
+    if (e.target && (e.target.tagName === 'INPUT')) return;
+    if (!sel) return;
+    const step = e.shiftKey ? 16 : 4;
+    let used = true;
+    switch (e.key) {
+      case 'ArrowLeft': sel.x = clamp(sel.x - step, 0, W); break;
+      case 'ArrowRight': sel.x = clamp(sel.x + step, 0, W); break;
+      case 'ArrowUp': sel.y = clamp(sel.y - step, 0, H); break;
+      case 'ArrowDown': sel.y = clamp(sel.y + step, 0, H); break;
+      case '+': case '=': scaleSel(1.1); break;
+      case '-': case '_': scaleSel(0.9); break;
+      case '[': rotSel(-Math.PI / 24); break;
+      case ']': rotSel(Math.PI / 24); break;
+      case 'Delete': case 'Backspace': removeItem(sel); break;
+      case 'Escape': sel = null; updateUI(); break;
+      default: used = false;
+    }
+    if (used) { e.preventDefault(); if (e.key.indexOf('Arrow') === 0) { save(); touch(); } }
+  });
+
+  /* ---------- Sound buttons ---------- */
+  function paintSound() {
+    [['musicBtn', 'musicOn', 'musicOff', Snd.isMusic(), 'Music'], ['sfxBtn', 'sfxOn', 'sfxOff', Snd.isSfx(), 'Sounds']].forEach(([b, i1, i2, on, name]) => {
+      $(i1).hidden = !on; $(i2).hidden = on;
+      $(b).setAttribute('aria-pressed', String(on));
+      $(b).setAttribute('aria-label', name + (on ? ' on' : ' off'));
+    });
+  }
+  $('musicBtn').addEventListener('click', () => { Snd.start(); Snd.setMusic(!Snd.isMusic()); paintSound(); });
+  $('sfxBtn').addEventListener('click', () => { Snd.start(); Snd.setSfx(!Snd.isSfx()); paintSound(); });
+  paintSound();
+  document.addEventListener('visibilitychange', () => Snd.hold(document.hidden));
+
+  /* ---------- Christmas card ---------- */
+  const fontsReady = () => {
+    const loads = [];
+    if (document.fonts && document.fonts.load) {
+      loads.push(document.fonts.load('700 100px "Mountains of Christmas"'), document.fonts.load('500 40px Fredoka'));
+    }
+    return Promise.race([Promise.all(loads), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+  };
+  function fitFont(g, text, weight, family, size, maxW) {
+    g.font = weight + ' ' + size + 'px ' + family;
+    while (g.measureText(text).width > maxW && size > 24) { size -= 2; g.font = weight + ' ' + size + 'px ' + family; }
+    return size;
+  }
+  async function renderCard(name) {
+    await fontsReady();
+    const S = 2, sc = document.createElement('canvas'); sc.width = W * S; sc.height = H * S;
+    const sg = sc.getContext('2d'); sg.scale(S, S);
+    const savedSel = sel; sel = null;
+    drawScene(sg, { t: 0.7, ui: false });
+    sel = savedSel;
+
+    const CW = 960, CH = 1520, c = document.createElement('canvas'); c.width = CW; c.height = CH;
+    const k = c.getContext('2d');
+    k.fillStyle = '#fbf1e1'; k.fillRect(0, 0, CW, CH);
+    k.fillStyle = '#efd9b4';
+    for (let y = 70, row = 0; y < CH; y += 58, row++) for (let x = 40 + (row % 2) * 29; x < CW; x += 58) {
+      k.beginPath(); k.moveTo(x, y - 6); k.lineTo(x + 4.5, y); k.lineTo(x, y + 6); k.lineTo(x - 4.5, y); k.closePath(); k.fill();
+    }
+    /* candy rope frame */
+    const pt = document.createElement('canvas'); pt.width = pt.height = 64;
+    const pg = pt.getContext('2d'); pg.fillStyle = '#fff3dc'; pg.fillRect(0, 0, 64, 64); pg.fillStyle = '#c43a2f';
+    pg.beginPath(); pg.moveTo(-8, 32); pg.lineTo(32, -8); pg.lineTo(48, 8); pg.lineTo(8, 48); pg.closePath(); pg.fill();
+    pg.beginPath(); pg.moveTo(32, 72); pg.lineTo(72, 32); pg.lineTo(72, 56); pg.lineTo(56, 72); pg.closePath(); pg.fill();
+    pg.beginPath(); pg.moveTo(0, 8); pg.lineTo(8, 0); pg.lineTo(24, 0); pg.lineTo(0, 24); pg.closePath(); pg.fill();
+    k.strokeStyle = k.createPattern(pt, 'repeat'); k.lineWidth = 30; rr(k, 15, 15, CW - 30, CH - 30, 44); k.stroke();
+    k.strokeStyle = 'rgba(74,42,26,0.18)'; k.lineWidth = 2; rr(k, 30, 30, CW - 60, CH - 60, 30); k.stroke(); rr(k, 0.5, 0.5, CW - 1, CH - 1, 56); k.stroke();
+    k.setLineDash([14, 10]); k.strokeStyle = '#d9b48a'; k.lineWidth = 3; rr(k, 46, 46, CW - 92, CH - 92, 24); k.stroke(); k.setLineDash([]);
+
+    k.textAlign = 'center'; k.textBaseline = 'alphabetic';
+    k.fillStyle = '#c43a2f'; fitFont(k, 'Merry Christmas!', 700, DISPLAY, 118, 800); k.fillText('Merry Christmas!', CW / 2, 168);
+    k.fillStyle = '#8a6a55'; fitFont(k, 'from the Elf Factory', 500, BODY, 44, 700); k.fillText('from the Elf Factory', CW / 2, 222);
+
+    k.save(); k.shadowColor = 'rgba(74,42,26,0.35)'; k.shadowBlur = 26; k.shadowOffsetY = 10;
+    k.fillStyle = '#fff'; rr(k, 52, 250, 856, 1136, 28); k.fill(); k.restore();
+    k.save(); rr(k, 60, 258, 840, 1120, 22); k.clip(); k.drawImage(sc, 60, 258, 840, 1120); k.restore();
+
+    const sign = (name || '').trim();
+    const line = sign ? 'With love, ' + sign : 'Happy holidays!';
+    k.fillStyle = '#2f6040'; fitFont(k, line, 700, DISPLAY, 66, 780); k.fillText(line, CW / 2, 1456);
+    return c;
+  }
+
+  const modal = $('modal'), statusEl = $('status');
+  let cardCanvas = null, dlCap, renderTick = 0, signTimer = null, lastFocus = null;
+  async function refreshCard() {
+    const tick = ++renderTick;
+    try {
+      const c = await renderCard($('signInput').value);
+      if (tick !== renderTick) return;
+      cardCanvas = c; $('cardImg').src = c.toDataURL('image/png');
+    } catch (err) { statusEl.className = 'status err'; statusEl.textContent = 'The card could not be drawn. Try again.'; }
+  }
+  async function openModal() {
+    lastFocus = document.activeElement; modalOpen = true; modal.hidden = false;
+    statusEl.textContent = ''; statusEl.className = 'status';
+    Snd.chime();
+    if (dlCap === undefined) {
+      try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; }
+    }
+    $('saveBtn').hidden = false;
+    $('tip').textContent = dlCap ? 'You can also press and hold the card (or right-click it) to save the picture.' : 'Press and hold the card (or right-click it) to save the picture.';
+    refreshCard();
+    (dlCap ? $('saveBtn') : $('closeBtn')).focus({ preventScroll: true });
+  }
+  function closeModal() {
+    modalOpen = false; modal.hidden = true; cardCanvas = null;
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  $('cardBtn').addEventListener('click', openModal);
+  $('closeBtn').addEventListener('click', closeModal);
+  modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(); });
+  $('signInput').addEventListener('input', () => { clearTimeout(signTimer); signTimer = setTimeout(refreshCard, 300); });
+  try { $('signInput').value = localStorage.getItem('gt-name') || ''; } catch (e) { /* no storage */ }
+  $('signInput').addEventListener('change', () => { try { localStorage.setItem('gt-name', $('signInput').value); } catch (e) { /* no storage */ } });
+
+  $('saveBtn').addEventListener('click', async () => {
+    statusEl.className = 'status'; statusEl.textContent = '';
+    try {
+      clearTimeout(signTimer); await refreshCard();
+      const blob = await new Promise((res, rej) => cardCanvas.toBlob(b => b ? res(b) : rej(new Error('empty')), 'image/png'));
+      const file = new File([blob], 'gingerbread-tree-card.png', { type: 'image/png' });
+      if (!dlCap && navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ files: [file], title: 'My gingerbread tree' });
+        statusEl.textContent = 'Shared! Merry Christmas.';
+      } else if (dlCap) {
+        await dlCap.save({ filename: 'gingerbread-tree-card.png', data: blob });
+        statusEl.textContent = 'Saved! Send it to your friends.';
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'gingerbread-tree-card.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        statusEl.textContent = 'The card is downloading. If nothing happens, press and hold it to save.';
+      }
+    } catch (err) {
+      if (err && (err.code === 'declined' || err.name === 'AbortError')) { statusEl.textContent = ''; return; }
+      statusEl.className = 'status err';
+      statusEl.textContent = 'Saving did not work here. Press and hold the card to save it instead.';
+    }
+  });
+
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
