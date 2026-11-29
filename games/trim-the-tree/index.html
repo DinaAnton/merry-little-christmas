@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#023878">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trim the Tree">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Trim the Tree</title>
+<meta name="description" content="Decorate your own knitted Christmas tree, then download it and share it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Mountains+of+Christmas:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#fff6e8;--brown:#7a4122;--dbrown:#4f2610;--red:#b3202f;--ink:#3a1d26;--gold:#f2b84b;--fx:'Mountains of Christmas','Fredoka','Trebuchet MS',cursive}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;overscroll-behavior-y:contain}
+body{font-family:'Fredoka','Trebuchet MS',system-ui,sans-serif;color:var(--ink);background:#2a1740;overflow-x:hidden}
+#pagebg{position:fixed;inset:-60px;background:center/cover no-repeat;filter:blur(26px) brightness(.6) saturate(1.2);z-index:-2}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom))}
+#title{height:clamp(64px,12vh,110px);width:auto;filter:drop-shadow(0 3px 6px rgba(60,20,60,.5))}
+#layout{display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap;width:100%}
+#left{display:flex;flex-direction:column;align-items:center;gap:16px}
+#wrap{position:relative;border:8px solid var(--cream);border-radius:20px;box-shadow:0 0 0 4px var(--brown),0 10px 0 4px var(--dbrown),0 22px 34px rgba(30,10,50,.5);background:#201436}
+#wrap::after{content:"";position:absolute;inset:-6px;border:2px dashed rgba(179,32,47,.5);border-radius:16px;pointer-events:none}
+#clip{position:relative;overflow:hidden;border-radius:12px}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1350px;transform-origin:0 0;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage img{position:absolute;display:block;-webkit-user-drag:none}
+#bgimg{left:0;top:0;width:1080px;height:1350px}
+.it{cursor:grab;touch-action:none;transform-origin:center}
+.it.sel{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px #ffd36b)}
+#hint{position:absolute;left:0;right:0;top:3%;text-align:center;font-family:var(--fx);font-weight:700;font-size:clamp(17px,3.2vw,26px);color:var(--cream);text-shadow:0 0 3px var(--brown),0 2px 0 var(--brown),0 4px 10px #000;pointer-events:none;padding:0 14px;transition:opacity .4s}
+#hint.gone{opacity:0}
+#bar{position:absolute;z-index:10;display:flex;gap:6px;align-items:center;padding:5px 9px;background:rgba(255,246,232,.96);border:3px solid var(--brown);border-radius:999px;box-shadow:0 4px 0 var(--dbrown),0 8px 16px rgba(0,0,0,.35);touch-action:none}
+#bar[hidden]{display:none}
+#bar .ib{--s:42px}
+.ib{border:0;padding:0;background:center/contain no-repeat;cursor:pointer;width:var(--s,56px);height:var(--s,56px);flex:none;filter:drop-shadow(0 3px 0 rgba(79,38,16,.75)) drop-shadow(0 6px 6px rgba(0,0,0,.3));transition:transform .07s,filter .07s}
+.ib:active{transform:translateY(3px);filter:drop-shadow(0 1px 0 rgba(79,38,16,.75))}
+.ib.flip{transform:scaleX(-1)}.ib.flip:active{transform:scaleX(-1) translateY(3px)}
+.ib.sfx{filter:hue-rotate(-65deg) drop-shadow(0 3px 0 rgba(79,38,16,.75)) drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+.ib.off{filter:grayscale(1) opacity(.6)}
+.ib:disabled{opacity:.45;pointer-events:none}
+.ib.big{--s:72px}
+#actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;max-width:560px}
+.ab{display:flex;flex-direction:column;align-items:center;gap:4px}.ab span{font-family:var(--fx);font-weight:700;font-size:15px;color:#fff6e8;text-shadow:0 0 3px var(--brown),0 2px 0 var(--brown)}
+#actions .ib:not(.big){--s:50px}
+.plaque{position:relative;background:linear-gradient(180deg,#fffaf0,#f8e6c6);border:4px solid var(--brown);border-radius:20px;padding:14px 16px;box-shadow:0 6px 0 var(--dbrown),0 14px 22px rgba(30,10,50,.4),inset 0 2px 0 #fff,inset 0 -5px 0 rgba(122,65,34,.14)}
+.plaque::before{content:"";position:absolute;inset:5px;border:2px dashed rgba(179,32,47,.4);border-radius:14px;pointer-events:none}
+#panel{width:390px;max-width:100%;display:flex;flex-direction:column;gap:8px}
+#panel h2{font-family:var(--fx);font-weight:700;font-size:21px;color:var(--brown);margin:2px 0 0;text-shadow:0 1px 0 #fff}
+.thumbs{display:flex;gap:10px}
+.th{width:58px;height:58px;padding:0;border:3px solid var(--brown);border-radius:12px;overflow:hidden;cursor:pointer;background:#2a1b45;box-shadow:0 3px 0 var(--dbrown)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th.tr img{object-fit:contain;padding:3px}
+.th[aria-pressed=true]{border-color:var(--gold);box-shadow:0 3px 0 var(--dbrown),0 0 0 3px #fff6e8,0 0 14px 4px rgba(255,211,107,.8)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tab{font:inherit;font-weight:600;font-size:13px;padding:5px 11px;border-radius:999px;border:3px solid var(--brown);background:linear-gradient(#fffaf0,#f3dcb4);color:var(--brown);cursor:pointer;box-shadow:0 3px 0 var(--dbrown)}
+.tab[aria-pressed=true]{background:linear-gradient(#ffe38a,#ffc94d);box-shadow:0 3px 0 var(--dbrown),0 0 0 2px #fff6e8}
+#tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow-y:auto;padding:4px 4px 8px;max-height:var(--trayH,420px)}
+.sp{min-width:0;aspect-ratio:1;padding:6px;border:2px solid rgba(122,65,34,.35);border-radius:14px;background:radial-gradient(circle at 50% 35%,#fffdf6,#f1dcb6);cursor:grab;box-shadow:0 3px 0 rgba(79,38,16,.55);touch-action:pan-y}
+.sp.wide{grid-column:span 2;aspect-ratio:2/1}
+.sp:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(79,38,16,.55)}
+.sp img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.tip{font-size:12px;color:var(--brown);text-align:center;margin:0}
+.ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:900px){#actions{gap:8px}#actions .ib:not(.big){--s:44px}#panel{width:min(100%,520px)}#deco{order:1}#pick{order:2}#tray{grid-template-columns:repeat(5,1fr);max-height:300px}.ib.big{--s:66px}}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head>
+<body>
+<div id="pagebg"></div><canvas id="snow"></canvas>
+<div id="app">
+  <img id="title" alt="Trim the Tree">
+  <div id="layout">
+    <section id="left">
+      <div id="wrap">
+        <div id="clip">
+          <div id="stage"><img id="bgimg" alt=""><img id="treeimg" alt=""><div id="items"></div></div>
+          <div id="hint">Tap or drag a decoration to start</div>
+        </div>
+        <div id="bar" hidden>
+          <button class="ib" id="bMinus" aria-label="Smaller"></button>
+          <button class="ib" id="bPlus" aria-label="Bigger"></button>
+          <button class="ib flip" id="bRotL" aria-label="Rotate left"></button>
+          <button class="ib" id="bRotR" aria-label="Rotate right"></button>
+          <button class="ib" id="bTrash" aria-label="Delete"></button>
+        </div>
+      </div>
+      <div id="actions">
+        <button class="ib" id="aUndo" aria-label="Undo"></button>
+        <button class="ib flip" id="aRedo" aria-label="Redo"></button>
+        <button class="ib big" id="aDl" aria-label="Download your tree"></button>
+        <button class="ib" id="aClear" aria-label="Start over"></button>
+        <div class="ab"><button class="ib" id="aMusic" aria-label="Pause or play music"></button><span>Music</span></div>
+        <div class="ab"><button class="ib sfx" id="aSfx" aria-label="Turn sounds on or off"></button><span>Sounds</span></div>
+      </div>
+    </section>
+    <aside id="panel" class="plaque">
+      <div id="pick"><h2>Scene</h2><div class="thumbs" id="scenes"></div>
+      <h2>Tree</h2><div class="thumbs" id="trees"></div></div>
+      <div id="deco"><h2>Decorations</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="tray"></div>
+      <p class="tip">Tap a decoration to add it, or drag it onto the tree. Tap one on the tree to resize or rotate it.</p></div>
+    </aside>
+  </div>
+</div>
+<script src="assets.js"></script>
+<script>
+const FILES=window.TTT_FILES;
+const M={"orn": [{"f": "orn-0.webp", "n": "Red snowflake bauble", "bw": 97, "ar": 1.4486}, {"f": "orn-1.webp", "n": "Gold star bauble", "bw": 94, "ar": 1.4935}, {"f": "orn-2.webp", "n": "Blue star bauble", "bw": 97, "ar": 1.4467}, {"f": "orn-3.webp", "n": "Golden bells", "bw": 132, "ar": 1.0615}, {"f": "orn-4.webp", "n": "Purple star bauble", "bw": 99, "ar": 1.4086}, {"f": "orn-5.webp", "n": "Silver snowflake bauble", "bw": 99, "ar": 1.4147}, {"f": "orn-6.webp", "n": "Green striped bauble", "bw": 94, "ar": 1.4936}, {"f": "orn-7.webp", "n": "Snowflake", "bw": 113, "ar": 1.2386}, {"f": "orn-8.webp", "n": "Snowflake", "bw": 111, "ar": 1.2616}, {"f": "orn-9.webp", "n": "Gold star", "bw": 140, "ar": 0.9244}, {"f": "orn-10.webp", "n": "White star", "bw": 140, "ar": 0.9481}, {"f": "orn-11.webp", "n": "Red heart", "bw": 140, "ar": 0.8544}, {"f": "orn-12.webp", "n": "Gingerbread heart", "bw": 140, "ar": 0.8592}, {"f": "orn-13.webp", "n": "Red bow", "bw": 140, "ar": 0.7053}, {"f": "orn-14.webp", "n": "Gold bow", "bw": 140, "ar": 0.7763}], "treat": [{"f": "treat-0.webp", "n": "Gingerbread man", "bw": 130, "ar": 1.234}, {"f": "treat-1.webp", "n": "Star cookie", "bw": 150, "ar": 1.0651}, {"f": "treat-2.webp", "n": "Red candy cane", "bw": 101, "ar": 1.5789}, {"f": "treat-3.webp", "n": "Green candy cane", "bw": 98, "ar": 1.6368}, {"f": "treat-4.webp", "n": "Lollipop", "bw": 90, "ar": 1.7757}, {"f": "treat-5.webp", "n": "Peppermint candy", "bw": 135, "ar": 1.183}, {"f": "treat-6.webp", "n": "Stocking", "bw": 103, "ar": 1.5516}, {"f": "treat-7.webp", "n": "Mitten", "bw": 124, "ar": 1.2884}, {"f": "treat-8.webp", "n": "Teddy bear", "bw": 121, "ar": 1.3205}, {"f": "treat-9.webp", "n": "Rocking horse", "bw": 160, "ar": 0.9848}, {"f": "treat-10.webp", "n": "Drum", "bw": 136, "ar": 1.1773}, {"f": "treat-11.webp", "n": "Snowman", "bw": 100, "ar": 1.5943}, {"f": "treat-12.webp", "n": "Cardinal", "bw": 160, "ar": 0.8105}, {"f": "treat-13.webp", "n": "Pinecone", "bw": 157, "ar": 1.0199}, {"f": "treat-14.webp", "n": "Holly", "bw": 160, "ar": 0.9758}, {"f": "treat-15.webp", "n": "Reindeer", "bw": 139, "ar": 1.1478}], "top": [{"f": "top-0.webp", "n": "Gold star topper", "bw": 162, "ar": 1.0508}, {"f": "top-1.webp", "n": "Snowflake topper", "bw": 139, "ar": 1.2226}, {"f": "top-2.webp", "n": "Bow topper", "bw": 170, "ar": 0.8949}, {"f": "top-3.webp", "n": "Angel topper", "bw": 139, "ar": 1.2218}], "gift": [{"f": "gift-0.webp", "n": "Red gift", "bw": 160, "ar": 1.06}, {"f": "gift-1.webp", "n": "Green gift", "bw": 157, "ar": 1.085}, {"f": "gift-2.webp", "n": "Blue gift", "bw": 156, "ar": 1.0893}, {"f": "gift-3.webp", "n": "Gold gift", "bw": 154, "ar": 1.1038}], "bulb": [{"f": "bulb-0.webp", "n": "Red bulb", "bw": 50, "ar": 1.8079}, {"f": "bulb-1.webp", "n": "Yellow bulb", "bw": 49, "ar": 1.82}, {"f": "bulb-2.webp", "n": "Blue bulb", "bw": 49, "ar": 1.82}, {"f": "bulb-3.webp", "n": "Orange bulb", "bw": 49, "ar": 1.82}], "garl": [{"f": "garl-0.webp", "n": "Pearl garland", "bw": 470, "ar": 0.1744}, {"f": "garl-1.webp", "n": "Gold tinsel", "bw": 470, "ar": 0.2089}, {"f": "garl-2.webp", "n": "Pom-pom garland", "bw": 470, "ar": 0.1889}, {"f": "garl-3.webp", "n": "Fairy lights", "bw": 470, "ar": 0.24}], "tree": [{"f": "tree-0.webp", "ar": 1.3329}, {"f": "tree-1.webp", "ar": 1.3276}, {"f": "tree-2.webp", "ar": 1.4079}]};
+const $=id=>document.getElementById(id);
+const W0=1080,H0=1350,TREE_W=640;
+const SCENES=[{f:'scene-0.jpg',base:.86},{f:'scene-1.jpg',base:.885},{f:'scene-2.jpg',base:.925}];
+const TABS=[{n:'Ornaments',keys:['orn']},{n:'Treats & Toys',keys:['treat']},{n:'Toppers & Gifts',keys:['top','gift']},{n:'Lights & Garlands',keys:['bulb','garl']}];
+const mk=url=>{const i=new Image();i.src=url;return i};
+const SPR={},IMGS={};
+for(const c of ['orn','treat','top','gift','bulb','garl'])M[c].forEach(o=>{const k=o.f.replace('.webp','');SPR[k]={...o,k,url:FILES[o.f]};IMGS[k]=mk(FILES[o.f])});
+const TREES=M.tree.map(t=>({...t,url:FILES[t.f],img:mk(FILES[t.f])}));
+const SCN=SCENES.map(s=>({...s,url:FILES[s.f],img:mk(FILES[s.f])}));
+const BTN=n=>`url("${FILES['btn-'+n+'.webp']}")`;
+for(const [id,n] of [['bMinus','minus'],['bPlus','plus'],['bRotL','rotate'],['bRotR','rotate'],['bTrash','trash'],['aUndo','undo'],['aRedo','undo'],['aSfx','pause'],['aDl','download'],['aClear','restart'],['aMusic','pause']])$(id).style.backgroundImage=BTN(n);
+$('title').src=FILES['title.webp'];
+
+// ---------- State ----------
+let st={scene:0,tree:0,items:[]},nid=1,sel=null,hist=[],redo=[],k=.5,tab=0,sv;
+const snap=()=>JSON.stringify(st);
+const upd=()=>{$('aUndo').disabled=!hist.length;$('aRedo').disabled=!redo.length};
+function pushHist(pre){hist.push(pre||snap());if(hist.length>60)hist.shift();redo=[];upd()}
+function save(){clearTimeout(sv);sv=setTimeout(()=>{try{localStorage.setItem('ttt:v1',JSON.stringify({st,nid}))}catch(e){}},150)}
+try{const d=JSON.parse(localStorage.getItem('ttt:v1'));if(d&&d.st){st={scene:+d.st.scene||0,tree:+d.st.tree||0,items:(d.st.items||[]).filter(i=>SPR[i.k])};nid=d.nid||1;if(!SCN[st.scene])st.scene=0;if(!TREES[st.tree])st.tree=0}}catch(e){}
+const cur=()=>st.items.find(i=>i.id===sel);
+const itemEl=id=>document.querySelector(`.it[data-id="${id}"]`);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const treeRect=()=>{const sc=SCN[st.scene],tr=TREES[st.tree],h=TREE_W*tr.ar;return{x:(W0-TREE_W)/2,y:sc.base*H0-h,w:TREE_W,h}};
+
+// ---------- Render ----------
+function place(el,it){const s=SPR[it.k];el.style.width=s.bw+'px';el.style.left=it.x+'px';el.style.top=it.y+'px';el.style.transform=`translate(-50%,-50%) rotate(${it.r}deg) scale(${it.s})`}
+function renderAll(){
+  const sc=SCN[st.scene],tr=TREES[st.tree],t=treeRect();
+  $('bgimg').src=sc.url;$('pagebg').style.backgroundImage=`url("${sc.url}")`;
+  const ti=$('treeimg');ti.src=tr.url;ti.style.left=t.x+'px';ti.style.top=t.y+'px';ti.style.width=t.w+'px';
+  const box=$('items');box.innerHTML='';
+  st.items.forEach(it=>{const el=document.createElement('img');el.className='it';el.draggable=false;el.src=SPR[it.k].url;el.alt=SPR[it.k].n;el.dataset.id=it.id;place(el,it);box.appendChild(el)});
+  document.querySelectorAll('#scenes .th').forEach((b,i)=>b.setAttribute('aria-pressed',i===st.scene));
+  document.querySelectorAll('#trees .th').forEach((b,i)=>b.setAttribute('aria-pressed',i===st.tree));
+  $('hint').classList.toggle('gone',st.items.length>0);upd();
+  if(!cur())sel=null;markSel();save();
+}
+function markSel(){document.querySelectorAll('.it').forEach(e=>e.classList.toggle('sel',+e.dataset.id===sel));positionBar()}
+function select(id){sel=id;markSel()}
+function positionBar(){
+  const bar=$('bar'),el=sel&&itemEl(sel);if(!el){bar.hidden=true;return}
+  bar.hidden=false;
+  const w=$('wrap').getBoundingClientRect(),r=el.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight,ox=w.left+8,oy=w.top+8,iw=$('clip').offsetWidth,ih=$('clip').offsetHeight;
+  let top=r.bottom-oy+8;if(top+bh>ih-4)top=r.top-oy-bh-8;if(top<4)top=clamp((r.top+r.bottom)/2-oy-bh/2,4,ih-bh-4);
+  bar.style.top=top+'px';bar.style.left=clamp((r.left+r.right)/2-ox-bw/2,4,iw-bw-4)+'px';
+}
+
+// ---------- Layout ----------
+function layout(){
+  const wide=innerWidth>900,titleH=Math.max(64,Math.min(110,innerHeight*.12));
+  const W=wide?Math.min(innerWidth-460,(innerHeight-titleH-150)*.8,760):Math.max(260,Math.min(innerWidth-40,520,(innerHeight-titleH-120-190)*.8));
+  k=Math.max(.25,W)/W0;
+  $('clip').style.width=W+'px';$('clip').style.height=W*1.25+'px';$('stage').style.transform=`scale(${k})`;
+  $('tray').style.setProperty('--trayH',(wide?W*1.25-300:300)+'px');
+  positionBar();
+}
+
+// ---------- Adding, moving, editing ----------
+function spawnPos(key){
+  const cat=key.split('-')[0],t=treeRect(),base=t.y+t.h,r=()=>Math.random()*2-1;
+  if(cat==='top')return[540,t.y+30];
+  if(cat==='gift')return[540+r()*230,base-70];
+  if(cat==='garl')return[540,t.y+t.h*.42];
+  const y=t.y+t.h*(.25+.6*Math.random());return[540+r()*(TREE_W/2)*((y-t.y)/t.h)*.7,y];
+}
+function addItem(key,x,y){
+  pushHist();const p=spawnPos(key);
+  const it={id:nid++,k:key,x:clamp(x??p[0],0,W0),y:clamp(y??p[1],0,H0),s:1,r:0};
+  st.items.push(it);sel=it.id;renderAll();ting(880+Math.random()*300);
+}
+let drag=null;
+$('items').addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.it');if(!el)return;e.preventDefault();
+  const id=+el.dataset.id,i=st.items.findIndex(x=>x.id===id),it=st.items[i],pre=snap();
+  st.items.splice(i,1);st.items.push(it);$('items').appendChild(el);select(id);
+  drag={it,el,sx:e.clientX,sy:e.clientY,ox:it.x,oy:it.y,pre,moved:false};el.setPointerCapture(e.pointerId);
+});
+$('items').addEventListener('pointermove',e=>{
+  if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.moved&&Math.hypot(dx,dy)>3){drag.moved=true;pushHist(drag.pre)}
+  if(drag.moved){drag.it.x=clamp(drag.ox+dx/k,0,W0);drag.it.y=clamp(drag.oy+dy/k,0,H0);place(drag.el,drag.it);positionBar()}
+});
+const endDrag=()=>{if(drag){if(drag.moved)save();drag=null}};
+$('items').addEventListener('pointerup',endDrag);$('items').addEventListener('pointercancel',endDrag);
+$('stage').addEventListener('pointerdown',e=>{if(!e.target.closest('.it'))select(null)});
+
+const edit=fn=>{const it=cur();if(!it)return;fn(it);place(itemEl(it.id),it);positionBar();save()};
+const grow=f=>edit(i=>i.s=clamp(i.s*f,.2,4)),turn=d=>edit(i=>i.r=(i.r+d+360)%360);
+function hold(btn,once,rep){let t1,t2;
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(!cur())return;pushHist();once();t1=setTimeout(()=>{t2=setInterval(rep,70)},350)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>{clearTimeout(t1);clearInterval(t2)}));
+}
+hold($('bPlus'),()=>grow(1.12),()=>grow(1.04));hold($('bMinus'),()=>grow(1/1.12),()=>grow(1/1.04));
+hold($('bRotR'),()=>turn(15),()=>turn(8));hold($('bRotL'),()=>turn(-15),()=>turn(-8));
+function del(){const it=cur();if(!it)return;pushHist();st.items=st.items.filter(i=>i!==it);sel=null;renderAll()}
+$('bTrash').onclick=del;
+function undo(){const p=hist.pop();if(!p)return;redo.push(snap());st=JSON.parse(p);sel=null;renderAll()}
+function redoFn(){const p=redo.pop();if(!p)return;hist.push(snap());st=JSON.parse(p);sel=null;renderAll()}
+$('aUndo').onclick=undo;$('aRedo').onclick=redoFn;
+$('aClear').onclick=()=>{if(!st.items.length)return;pushHist();st.items=[];sel=null;renderAll()};
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redoFn():undo();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redoFn();return}
+  if(!cur())return;
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del()}
+  else if(e.key==='+'||e.key==='='){pushHist();grow(1.12)}else if(e.key==='-'){pushHist();grow(1/1.12)}
+  else if(e.key==='r'){pushHist();turn(15)}else if(e.key==='R'){pushHist();turn(-15)}
+  else if(e.key==='Escape')select(null);
+});
+
+// ---------- Pickers and tray ----------
+SCN.forEach((s,i)=>{const b=document.createElement('button');b.className='th';b.setAttribute('aria-label','Scene '+(i+1));b.innerHTML=`<img src="${s.url}" alt="">`;b.onclick=()=>{if(st.scene===i)return;pushHist();st.scene=i;renderAll()};$('scenes').appendChild(b)});
+TREES.forEach((t,i)=>{const b=document.createElement('button');b.className='th tr';b.setAttribute('aria-label','Tree '+(i+1));b.innerHTML=`<img src="${t.url}" alt="">`;b.onclick=()=>{if(st.tree===i)return;pushHist();st.tree=i;renderAll()};$('trees').appendChild(b)});
+TABS.forEach((t,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=t.n;b.onclick=()=>{tab=i;buildTray()};$('tabs').appendChild(b)});
+function buildTray(){
+  document.querySelectorAll('.tab').forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
+  const tr=$('tray');tr.innerHTML='';tr.scrollTop=0;
+  TABS[tab].keys.forEach(c=>M[c].forEach(o=>{const b=document.createElement('button'),key=o.f.replace('.webp','');b.className='sp'+(c==='garl'?' wide':'');b.dataset.k=key;b.title=o.n;b.setAttribute('aria-label','Add '+o.n);b.innerHTML=`<img src="${FILES[o.f]}" alt="" draggable="false">`;tr.appendChild(b)}));
+}
+let suppress=false;
+$('tray').addEventListener('click',e=>{const b=e.target.closest('.sp');if(b&&!suppress)addItem(b.dataset.k)});
+$('tray').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.sp');if(!b||e.pointerType==='touch')return;
+  const key=b.dataset.k,sx=e.clientX,sy=e.clientY;let ghost=null;
+  const mv=ev=>{
+    if(!ghost&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){ghost=document.createElement('img');ghost.className='ghost';ghost.src=SPR[key].url;ghost.style.width=SPR[key].bw*k+'px';document.body.appendChild(ghost)}
+    if(ghost){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
+  };
+  const up=ev=>{
+    removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+    if(!ghost)return;ghost.remove();suppress=true;setTimeout(()=>suppress=false,60);
+    const r=$('clip').getBoundingClientRect();
+    if(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom)addItem(key,(ev.clientX-r.left)/k,(ev.clientY-r.top)/k);
+  };
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);
+});
+
+// ---------- Download ----------
+function drawExport(){
+  const c=document.createElement('canvas');c.width=W0;c.height=H0;const g=c.getContext('2d'),sc=SCN[st.scene],tr=TREES[st.tree],t=treeRect();
+  g.drawImage(sc.img,0,0,W0,H0);g.drawImage(tr.img,t.x,t.y,t.w,t.h);
+  st.items.forEach(it=>{const s=SPR[it.k],w=s.bw,h=s.bw*s.ar;g.save();g.translate(it.x,it.y);g.rotate(it.r*Math.PI/180);g.scale(it.s,it.s);g.drawImage(IMGS[it.k],-w/2,-h/2,w,h);g.restore()});
+  return c;
+}
+$('aDl').onclick=()=>{
+  select(null);
+  drawExport().toBlob(async blob=>{
+    const file=new File([blob],'my-christmas-tree.png',{type:'image/png'});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:'My Christmas tree'});return}catch(e){if(e.name==='AbortError')return}
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-christmas-tree.png';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    [784,988,1175].forEach((f,i)=>setTimeout(()=>ting(f),i*110));
+  },'image/png');
+};
+
+// ---------- Sound and music ----------
+let ac=null,master,musicOn=true,sfxOn=true,need=false;
+try{musicOn=localStorage.getItem('ttt:music')!=='0';sfxOn=localStorage.getItem('ttt:sfx')!=='0'}catch(e){}
+function unlock(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();master=ac.createGain();master.gain.value=.5;master.connect(ac.destination)}if(ac.state==='suspended')ac.resume()}
+function ting(f){
+  if(!ac||!sfxOn)return;const t=ac.currentTime;
+  [[1,.22,.6],[2.76,.08,.3]].forEach(([r,v,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f*r;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)});
+}
+const music=new Audio();music.loop=true;music.preload='auto';music.volume=.4;
+function syncMusic(){if(musicOn){const p=music.play();if(p)p.catch(()=>{need=true})}else music.pause();$('aMusic').classList.toggle('off',!musicOn)}
+(async()=>{
+  const u=FILES['music.mp3'];
+  try{let b;if(u.startsWith('data:')){const bin=atob(u.split(',')[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);b=new Blob([a],{type:'audio/mpeg'})}else b=await(await fetch(u)).blob();music.src=URL.createObjectURL(b)}catch(e){music.src=u}
+  syncMusic();
+})();
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{unlock();if(need){need=false;syncMusic()}},true));
+$('aMusic').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('ttt:music',musicOn?1:0)}catch(e){}syncMusic()};
+$('aSfx').classList.toggle('off',!sfxOn);
+$('aSfx').onclick=()=>{sfxOn=!sfxOn;try{localStorage.setItem('ttt:sfx',sfxOn?1:0)}catch(e){}$('aSfx').classList.toggle('off',!sfxOn);unlock();ting(988)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)music.pause();else syncMusic()});
+
+// ---------- Falling snow ----------
+const sc=$('snow'),sg=sc.getContext('2d'),flakes=[],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function snowSize(){sc.width=innerWidth;sc.height=innerHeight}
+let lastT=performance.now();
+function snowLoop(now){
+  const dt=Math.min(100,now-lastT);lastT=now;sg.clearRect(0,0,sc.width,sc.height);
+  if(!still){
+    while(flakes.length<90)flakes.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*3,v:20+Math.random()*40,p:Math.random()*6});
+    sg.fillStyle='rgba(255,255,255,.85)';
+    for(const f of flakes){f.y+=f.v*dt/1000;f.p+=dt/900;f.x+=Math.sin(f.p)*.4;if(f.y>innerHeight+5){f.y=-5;f.x=Math.random()*innerWidth}sg.beginPath();sg.arc(f.x,f.y,f.r,0,6.283);sg.fill()}
+  }
+  requestAnimationFrame(snowLoop);
+}
+
+addEventListener('resize',()=>{layout();snowSize()});
+snowSize();layout();buildTray();renderAll();requestAnimationFrame(snowLoop);
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+// Trim the Tree service worker: caches the game so it works offline.
+// Bump CACHE whenever you change any file, so players get the update.
+const CACHE='trim-the-tree-v1';
+const FILES=[
+ "./",
+ "index.html",
+ "assets.js",
+ "assets/music.mp3",
+ "manifest.webmanifest",
+ "favicon.ico",
+ "icons/apple-touch-icon.png",
+ "icons/favicon-16.png",
+ "icons/favicon-32.png",
+ "icons/icon-192.png",
+ "icons/icon-512.png",
+ "icons/icon-maskable-512.png"
+];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k.startsWith('trim-the-tree')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{
+  const r=e.request;
+  if(r.method!=='GET'||r.headers.has('range'))return;
+  const url=new URL(r.url);
+  if(url.origin===location.origin){
+    e.respondWith(caches.match(r,{ignoreSearch:true}).then(hit=>hit||fetch(r).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy));return res}).catch(()=>r.mode==='navigate'?caches.match('index.html'):Response.error())));
+  }else if(/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
+    e.respondWith(caches.open(CACHE).then(c=>c.match(r).then(hit=>{const net=fetch(r).then(res=>{c.put(r,res.clone());return res}).catch(()=>hit);return hit||net})));
+  }
+});
