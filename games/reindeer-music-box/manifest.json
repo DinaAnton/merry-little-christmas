@@ -1,0 +1,17 @@
+{
+  "name": "Reindeer Music Box",
+  "short_name": "Music Box",
+  "description": "A Christmas music box: pick a carol or let the reindeer compose, then save your tune as a video gift.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1252",
+  "theme_color": "#0e1252",
+  "lang": "en",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

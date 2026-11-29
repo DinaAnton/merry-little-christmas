@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Santa's Factory: Sorting Chaos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7a0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Santa's Factory">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="panel" id="pScore"><small>Score</small><b id="vScore">0</b></div>
+    <div class="panel" id="pLevel"><small>Level</small><b id="vLevel">1/3</b></div>
+    <div class="panel" id="pRule"><small>Sort by</small><b id="vRule">COLOR</b></div>
+    <div class="panel" id="pTime"><small>Time</small><b id="vTime">45</b></div>
+    <div id="combo">COMBO x2</div>
+  </div>
+  <div id="hint">Drag each gift into the matching sack!</div>
+  <div id="banner"></div>
+
+  <!-- sound / pause / fullscreen buttons (always visible) -->
+  <div id="toggles">
+    <button class="ibtn" id="btnMusic" title="Music on/off (M)">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/><path class="slash" d="M3 3L21 21" stroke="#ff6b6b" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>Music</span><span class="st on" id="stMusic">ON</span>
+    </button>
+    <button class="ibtn" id="btnSfx" title="Sound effects on/off (S)">
+      <svg viewBox="0 0 24 24"><path d="M6 17h12l-2-3v-4a4 4 0 0 0-8 0v4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M3 3L21 21" stroke="#ff6b6b" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>Sounds</span><span class="st on" id="stSfx">ON</span>
+    </button>
+    <button class="ibtn hidden" id="btnPause" title="Pause (P)">
+      <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>
+      <span>Pause</span>
+    </button>
+    <button class="ibtn" id="btnFull" title="Fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Screen</span>
+    </button>
+  </div>
+
+  <div id="bubble" class="hidden">Ho ho ho! Thank you!</div>
+
+  <!-- MENU -->
+  <section id="menu" class="screen">
+    <img id="menuElf" src="assets/elf_happy.png" alt="">
+    <img id="menuElf2" src="assets/elf_happy.png" alt="">
+    <h1 class="title">Santa's Factory</h1>
+    <div class="ribbon">SORTING CHAOS</div>
+    <p class="tag">The elves mixed up all the presents on the conveyor belt!<br>Sort them into the right sacks before time runs out.</p>
+    <button class="bigbtn" id="btnPlay">PLAY!</button>
+    <div class="how">
+      <div><i>1</i>Drag a gift off the conveyor belt</div>
+      <div><i>2</i>Drop it in the sack that matches its color or shape</div>
+      <div><i>3</i>Fill the sacks and load Santa's sleigh!</div>
+    </div>
+  </section>
+
+  <!-- LEVEL INTRO -->
+  <section id="intro" class="screen hidden">
+    <div class="card">
+      <h2 id="inLevel">LEVEL 1</h2>
+      <h1 id="inTitle">Sort by COLOR</h1>
+      <p id="inText"></p>
+      <div class="bar"><i id="inBar"></i></div>
+      <div class="tapnote">Tap or click to start now</div>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="pause" class="screen hidden">
+    <div class="card">
+      <h1>Paused</h1>
+      <button class="bigbtn small green" id="btnResume">RESUME</button><br>
+      <button class="bigbtn small" id="btnQuit">MAIN MENU</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="screen hidden">
+    <div class="card">
+      <h2>SANTA'S SLEIGH IS LOADED</h2>
+      <h1 id="resTitle">Merry Christmas!</h1>
+      <div id="stars"><span>★</span><span>★</span><span>★</span></div>
+      <div class="stats">
+        <div>Score<b id="rScore">0</b></div>
+        <div>Gifts sorted<b id="rGifts">0</b></div>
+        <div>Mistakes<b id="rMiss">0</b></div>
+        <div>Best combo<b id="rCombo">0</b></div>
+      </div>
+      <div id="resMsg"></div>
+      <div id="resBest"></div>
+      <div class="btnrow"><button class="bigbtn small green" id="btnAgain">PLAY AGAIN</button><button class="bigbtn small" id="btnMenu">BACK TO MENU</button></div>
+    </div>
+  </section>
+
+  <div id="loading">Loading the workshop…</div>
+</div>
+
+<div id="rotate"><div class="ph"></div>Please turn your device sideways<br>to play Santa's Factory!</div>
+
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
