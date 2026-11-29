@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Frostglow — a cozy Christmas village</title>
+
+<!--
+  ============================================================================
+  FROSTGLOW v1 — a cozy idle Christmas village. 100% Vanilla HTML / CSS / JS.
+  Built on the Hushreef engine (same economy, packs, levels, PWA), re-themed.
+  Endless idle game — no "final level". "Village Level" only gates which new
+  buildings / critters can appear and climbs forever.
+
+  Two ways to get things:
+    1) Gift boxes (gacha, 100 stars) — random unlocked item.
+    2) Collection tab — buy a SPECIFIC unlocked item outright.
+
+  Baby -> adult:
+    * Buildings & decorations start UNLIT (small). Tap one 5 times to string
+      lights on it and it lights up (x2 income).
+    * Critters start as babies. They grow ONLY by eating cookies: tap the snow to
+      drop one, they walk over and eat it (5 cookies -> adult, x2 income).
+      Tapping a critter just makes it react (woof, meow, chirp ...).
+
+  All sounds (carols, bells, "ho ho ho") are synthesized with WebAudio — there
+  are no audio files to download.
+  ============================================================================
+-->
+
+<style>
+  :root{
+    --night-deep:   #0a1431;
+    --night-mid:    #14285a;
+    --glass:        rgba(235, 240, 255, 0.08);
+    --cream:        #fff4e0;
+    --cream-dim:    #b9bfd8;
+    --berry:        #c9393a;
+    --berry-deep:   #a82b2d;
+    --berry-text:   #fff7ea;
+    --gold:         #ffd77a;
+    --pine:         #2f6b4f;
+    --panel-bg:     #12214a;
+    --panel-border: rgba(255,255,255,0.10);
+    --shadow-soft:  0 8px 24px rgba(0,0,0,0.38);
+    --radius-lg:    22px;
+    --radius-md:    14px;
+    --radius-sm:    9px;
+    --font-display: 'Quicksand', 'Nunito', system-ui, sans-serif;
+    --font-body:    'Nunito', system-ui, sans-serif;
+    --font-brand:   'Mountains of Christmas', 'Quicksand', 'Nunito', Georgia, serif;
+  }
+  *{ box-sizing: border-box; }
+  html, body{
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at 30% 0%, var(--night-mid), var(--night-deep) 72%);
+    background-attachment: fixed;
+    font-family: var(--font-body);
+    color: var(--cream);
+    overflow-x: hidden;
+  }
+  h1, h2, h3, .display{ font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; }
+
+  /* ---------------- TOP BAR ---------------- */
+  #topbar{
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 20px 14px;
+    background: linear-gradient(180deg, rgba(10,20,49,0.96), rgba(10,20,49,0.78));
+    border-bottom: 1px solid var(--panel-border);
+    position: sticky; top: 0; z-index: 30;
+    backdrop-filter: blur(6px);
+  }
+  /* A tiny string of twinkling fairy lights hanging under the bar. */
+  #lights{
+    position: absolute; left: 0; right: 0; bottom: -7px; height: 8px;
+    display: flex; justify-content: space-around; pointer-events: none; overflow: hidden;
+  }
+  #lights i{
+    display: block; width: 6px; height: 8px; border-radius: 50% 50% 55% 55%;
+    background: var(--c); box-shadow: 0 0 7px 1px var(--c);
+    animation: bulb 2.6s ease-in-out infinite;
+    animation-delay: var(--d);
+  }
+  @keyframes bulb{ 0%,100%{ opacity: 1; } 50%{ opacity: 0.35; } }
+
+  #brand{ display: flex; align-items: baseline; gap: 10px; }
+  #brand h1{ font-family: var(--font-brand); font-size: 1.65rem; margin: 0; color: var(--cream); font-weight: 700; text-shadow: 0 0 12px rgba(255,215,122,0.35); }
+  #brand span.tag{ font-size: 0.76rem; color: var(--cream-dim); font-weight: 600; }
+
+  #topbar-controls{ display:flex; align-items:center; gap: 10px; flex-wrap: wrap; }
+
+  #level-display{
+    display:flex; flex-direction:column; align-items:flex-start; gap:3px;
+    background: var(--glass); border: 1px solid var(--panel-border);
+    padding: 6px 14px; border-radius: 14px; min-width: 110px;
+  }
+  #level-display .lvl-top{ display:flex; align-items:center; gap:6px; font-family: var(--font-display); font-weight:700; font-size:0.82rem; }
+  #xp-bar-track{ width: 100%; height: 5px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow:hidden; }
+  #xp-bar-fill{ height:100%; background: linear-gradient(90deg, var(--berry), var(--gold)); width:0%; transition: width 0.4s ease; }
+
+  #coin-display{
+    display: flex; align-items: center; gap: 8px;
+    background: var(--glass); border: 1px solid var(--panel-border);
+    padding: 7px 16px 7px 12px; border-radius: 999px;
+    font-family: var(--font-display); font-weight: 700; font-size: 1rem; color: var(--gold);
+  }
+  #coin-display img{ width: 20px; height: 22px; object-fit: contain; filter: drop-shadow(0 0 3px rgba(255,210,122,0.55)); }
+
+  .toggle-btn{
+    background: var(--glass); border: 1px solid var(--panel-border);
+    color: var(--cream); font-size: 1.05rem; width: 38px; height: 38px;
+    border-radius: 50%; cursor: pointer; display:flex; align-items:center; justify-content:center;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .toggle-btn:hover{ background: rgba(255,255,255,0.16); }
+  .toggle-btn.off{ opacity: 0.5; }
+  .toggle-btn.off::after{
+    content: ""; position: absolute; width: 22px; height: 2px; background: var(--cream);
+    transform: rotate(-45deg); border-radius: 2px; box-shadow: 0 0 0 1px rgba(10,20,49,0.8);
+  }
+  .toggle-btn{ position: relative; }
+
+  #shop-toggle-btn{
+    background: var(--berry); color: var(--berry-text); border: none;
+    font-family: var(--font-display); font-weight: 700; font-size: 0.9rem;
+    padding: 10px 16px; border-radius: 999px; cursor: pointer; box-shadow: var(--shadow-soft);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  #shop-toggle-btn:hover{ background: var(--berry-deep); transform: translateY(-1px); }
+  #shop-toggle-btn:active{ transform: translateY(0px) scale(0.97); }
+
+  /* ---------------- MAIN LAYOUT ---------------- */
+  #main-wrap{ display: flex; justify-content: center; padding: 26px 20px 10px; }
+  #scene-frame{
+    position: relative; border-radius: var(--radius-lg); padding: 10px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.01));
+    border: 1px solid var(--panel-border); box-shadow: var(--shadow-soft);
+  }
+  #sceneCanvas{ display: block; border-radius: 16px; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #scene-hint{ text-align: center; font-size: 0.8rem; color: var(--cream-dim); margin: 8px 16px 0; }
+
+  /* ---------------- ITEM TOOLTIP ---------------- */
+  #item-tooltip{
+    position: absolute; display: none; flex-direction: column; gap: 6px; min-width: 175px;
+    background: rgba(18, 33, 74, 0.97); border: 1px solid var(--panel-border);
+    border-radius: var(--radius-md); padding: 12px 14px; box-shadow: var(--shadow-soft);
+    z-index: 25; transform: translate(-50%, -100%); animation: pop-in 0.15s ease-out;
+  }
+  #item-tooltip::after{
+    content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+    border-width: 8px 8px 0 8px; border-style: solid; border-color: rgba(18, 33, 74, 0.97) transparent transparent transparent;
+  }
+  @keyframes pop-in{ from{ opacity: 0; transform: translate(-50%, -90%) scale(0.9);} to{ opacity: 1; transform: translate(-50%, -100%) scale(1);} }
+  #item-tooltip .it-title{ font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; padding-right: 14px; }
+  #item-tooltip .it-rarity-dot{ width: 9px; height: 9px; border-radius: 50%; flex-shrink:0; }
+  #item-tooltip .it-stats{ font-size: 0.78rem; color: var(--cream-dim); line-height: 1.5; }
+  #item-tooltip .it-sell-btn{
+    margin-top: 4px; background: var(--berry); border: none; color: var(--berry-text); font-weight: 700;
+    font-family: var(--font-display); font-size: 0.85rem; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer;
+  }
+  #item-tooltip .it-sell-btn:hover{ background: var(--berry-deep); }
+  #item-tooltip .it-close{ position: absolute; top: 4px; right: 8px; background: none; border: none; color: var(--cream-dim); font-size: 0.9rem; cursor: pointer; }
+
+  /* ---------------- TOASTS ---------------- */
+  #toast-stack{
+    position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items:center; gap: 8px; z-index: 80; pointer-events: none;
+    width: max-content; max-width: 92vw;
+  }
+  .toast{
+    background: rgba(18, 33, 74, 0.96); border: 1px solid var(--panel-border); color: var(--cream);
+    padding: 8px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; box-shadow: var(--shadow-soft);
+    animation: toast-in 0.25s ease-out, toast-out 0.4s ease-in 2.4s forwards;
+    text-align:center;
+  }
+  @keyframes toast-in{ from{ opacity:0; transform: translateY(-8px);} to{opacity:1; transform: translateY(0);} }
+  @keyframes toast-out{ from{ opacity:1; } to{ opacity:0; transform: translateY(-6px);} }
+
+  /* ---------------- SIDE PANEL (Shop / My Village / Collection) ---------------- */
+  #shop-overlay{ position: fixed; inset: 0; background: rgba(3, 8, 22, 0.6); backdrop-filter: blur(2px); z-index: 50; display: none; }
+  #shop-overlay.open{ display: block; }
+  #shop-panel{
+    position: fixed; top: 0; right: 0; height: 100%; width: min(390px, 92vw);
+    background: var(--panel-bg); border-left: 1px solid var(--panel-border);
+    box-shadow: -12px 0 30px rgba(0,0,0,0.45); padding: 20px 18px;
+    transform: translateX(100%); transition: transform 0.28s cubic-bezier(.2,.9,.3,1);
+    z-index: 51; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+  }
+  #shop-panel.open{ transform: translateX(0); }
+  #shop-close-btn{ position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--cream-dim); font-size: 1.3rem; cursor: pointer; }
+  #panel-title{ margin: 0; font-family: var(--font-brand); font-size: 1.5rem; }
+
+  #panel-tabs{ display:flex; gap:6px; margin-top: 6px; }
+  .panel-tab-btn{
+    flex:1; background: var(--glass); border: 1px solid var(--panel-border); color: var(--cream-dim);
+    font-family: var(--font-display); font-weight:700; font-size: 0.76rem; padding: 8px 4px; border-radius: 10px; cursor:pointer;
+  }
+  .panel-tab-btn.active{ background: var(--berry); color: var(--berry-text); border-color: transparent; }
+
+  .panel-tab-content{ display:none; flex-direction:column; gap:14px; }
+  .panel-tab-content.active{ display:flex; }
+
+  .shop-card{
+    background: var(--glass); border: 1px solid var(--panel-border); border-radius: var(--radius-md);
+    padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  }
+  .shop-card img, .shop-card .placeholder-icon{ width: 68px; height: 68px; object-fit: contain; }
+  .shop-card .placeholder-icon{
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, var(--gold), var(--berry)); border-radius: 12px; font-size: 1.6rem;
+  }
+  .shop-card .odds{ font-size: 0.72rem; color: var(--cream-dim); line-height: 1.5; }
+  .shop-card .odds b.rarity-common{ color: #a8e6c1; }
+  .shop-card .odds b.rarity-rare{ color: #8fd0ff; }
+  .shop-card .odds b.rarity-legendary{ color: var(--gold); }
+
+  .buy-btn{
+    width: 100%; background: var(--berry); border: none; color: var(--berry-text); font-family: var(--font-display);
+    font-weight: 700; padding: 10px; border-radius: var(--radius-sm); cursor: pointer;
+  }
+  .buy-btn:hover:not(:disabled){ background: var(--berry-deep); }
+  .buy-btn:active:not(:disabled){ transform: scale(0.97); }
+  .buy-btn:disabled{ opacity: 0.45; cursor: not-allowed; }
+
+  .support-link{
+    display:block; text-align:center; margin:10px 0 0; font-weight:700; padding:9px 12px;
+    border:1px solid rgba(255,210,122,.4); border-radius:12px;
+    color:#ffd27a; text-decoration:none; font-size:14px;
+  }
+  .support-link:hover{ background:rgba(255,210,122,.1); }
+  .ad-btn{
+    width: 100%; background: transparent; border: 1.5px dashed var(--gold); color: var(--gold);
+    font-family: var(--font-display); font-weight: 700; padding: 10px; border-radius: var(--radius-sm); cursor: pointer;
+  }
+  .ad-btn:hover{ background: rgba(255, 210, 122, 0.1); }
+
+  #shop-stats{ font-size: 0.8rem; color: var(--cream-dim); line-height: 1.6; border-top: 1px solid var(--panel-border); padding-top: 14px; }
+  #shop-stats b{ color: var(--cream); }
+
+  /* --- My Village list --- */
+  #village-list{ display:flex; flex-direction:column; gap:8px; }
+  .item-row{
+    display:flex; align-items:center; gap:10px; background: var(--glass);
+    border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 8px 10px;
+  }
+  .ir-icon{ width:40px; height:40px; object-fit:contain; flex-shrink:0; }
+  .ir-info{ flex:1; min-width:0; }
+  .ir-name{ font-family: var(--font-display); font-weight:700; font-size:0.85rem; display:flex; align-items:center; gap:6px; }
+  .ir-rarity-dot{ width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+  .ir-meta{ font-size:0.7rem; color: var(--cream-dim); margin-top:2px; }
+  .ir-action{
+    flex-shrink:0; border:none; border-radius:8px; padding:7px 9px; font-family: var(--font-display);
+    font-weight:700; font-size:0.72rem; cursor:pointer;
+  }
+  .ir-action.sell{ background: var(--berry); color: var(--berry-text); }
+  .ir-action.sell:hover{ background: var(--berry-deep); }
+  .ir-action.release{ background: rgba(255,255,255,0.1); color: var(--cream-dim); }
+  .ir-action.release:hover{ background: rgba(255,255,255,0.18); }
+  .empty-hint{ font-size: 0.82rem; color: var(--cream-dim); text-align:center; padding: 20px 10px; }
+
+  /* --- Collection grid --- */
+  #collection-grid{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .collection-tile{
+    background: var(--glass); border: 1px solid var(--panel-border); border-radius: var(--radius-sm);
+    padding: 10px 6px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .collection-tile img{ width:48px; height:48px; object-fit:contain; }
+  .collection-tile.locked{ opacity: 0.55; }
+  .ct-lock{ font-size: 1.4rem; height:48px; display:flex; align-items:center; justify-content:center; }
+  .ct-name{ font-family: var(--font-display); font-weight:700; font-size:0.66rem; line-height: 1.15; }
+  .ct-rarity{ font-size: 0.6rem; font-weight:700; }
+  .ct-unlock{ font-size: 0.58rem; color: var(--cream-dim); }
+  .ct-add-btn{
+    margin-top: 3px; width:100%; background: var(--berry); color: var(--berry-text); border:none; border-radius: 7px;
+    padding: 5px 3px; font-family: var(--font-display); font-weight:700; font-size: 0.6rem; cursor:pointer;
+  }
+  .ct-add-btn:hover:not(:disabled){ background: var(--berry-deep); }
+  .ct-add-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  #collection-hint{ font-size:0.7rem; color:var(--cream-dim); text-align:center; margin:0; }
+
+  /* ---------------- PACK MODAL ---------------- */
+  #pack-modal-overlay{ position: fixed; inset: 0; background: rgba(3, 8, 22, 0.78); z-index: 70; display: none; align-items: center; justify-content: center; }
+  #pack-modal-overlay.open{ display: flex; }
+  #pack-modal{ background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--radius-lg); padding: 32px 28px; width: min(320px, 88vw); text-align: center; box-shadow: var(--shadow-soft); }
+  #pack-modal .pack-visual{ width: 105px; height: 105px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; }
+  #pack-modal .pack-visual img, #pack-modal .pack-visual .placeholder-icon{ width: 100%; height: 100%; object-fit: contain; }
+  #pack-modal .pack-visual.shaking{ animation: shake 0.5s ease-in-out infinite; }
+  @keyframes shake{ 0%,100%{ transform: rotate(0deg);} 25%{ transform: rotate(-6deg);} 75%{ transform: rotate(6deg);} }
+  #pack-modal h3{ margin: 0 0 6px; font-size: 1.05rem; }
+  #pack-modal p{ margin: 0; color: var(--cream-dim); font-size: 0.85rem; }
+  #pack-modal .reveal-rarity{ font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; margin-top: 6px; }
+  #pack-modal .rarity-common{ color: #a8e6c1; }
+  #pack-modal .rarity-rare{ color: #8fd0ff; }
+  #pack-modal .rarity-legendary{ color: var(--gold); text-shadow: 0 0 12px rgba(255,210,122,0.6); }
+  #pack-reveal-thumb{ width:84px; height:84px; object-fit:contain; margin-top:10px; display:none; }
+  #pack-modal .modal-close-btn{ margin-top: 18px; background: var(--berry); border: none; color: var(--berry-text); font-family: var(--font-display); font-weight: 700; padding: 9px 22px; border-radius: 999px; cursor: pointer; display: none; }
+
+  /* ---------------- ADVERTISEMENT SLOT ---------------- */
+  #ad-footer-wrapper{ margin: 30px auto 20px; width: min(728px, 92vw); }
+  #ad-footer-label{ text-align: center; font-size: 0.65rem; letter-spacing: 0.08em; color: var(--cream-dim); margin-bottom: 6px; opacity: 0.7; }
+  #ad-footer-slot{
+    width: 100%; min-height: 90px; border: 1px dashed var(--panel-border); border-radius: var(--radius-md);
+    display: flex; align-items: center; justify-content: center; color: var(--cream-dim); font-size: 0.8rem; background: rgba(255,255,255,0.02);
+  }
+
+  /* ---------------- PHONE / LANDSCAPE POLISH ---------------- */
+  body{
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  button{ touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  @media (orientation: landscape) and (max-height: 520px){
+    #topbar{ padding: 5px 14px 8px; gap: 6px; }
+    #brand h1{ font-size: 1.2rem; }
+    #brand span.tag{ display: none; }
+    #level-display{ padding: 3px 10px; }
+    #coin-display{ padding: 5px 12px 5px 10px; font-size: 0.9rem; }
+    .toggle-btn{ width: 32px; height: 32px; font-size: 0.95rem; }
+    #shop-toggle-btn{ padding: 6px 13px; font-size: 0.82rem; }
+    #main-wrap{ padding: 8px 12px 4px; }
+    #scene-frame{ padding: 6px; border-radius: 16px; }
+    #scene-hint{ display: none; }
+    #toast-stack{ top: 56px; }
+    #lights{ display: none; }
+  }
+
+  @media (max-width: 720px){
+    #brand h1{ font-size: 1.3rem; }
+    #coin-display{ font-size: 0.85rem; padding: 6px 12px 6px 10px; }
+    #level-display{ min-width: 90px; }
+    #topbar{ padding-left: 12px; padding-right: 12px; }
+  }
+  @media (max-width: 480px){
+    #brand span.tag{ display: none; }
+    #topbar{ padding-top: 8px; padding-bottom: 12px; gap: 8px; }
+    #topbar-controls{ gap: 6px; width: 100%; justify-content: space-between; }
+    .toggle-btn{ width: 34px; height: 34px; font-size: 0.95rem; }
+    #shop-toggle-btn{ padding: 8px 12px; font-size: 0.82rem; }
+    #level-display{ min-width: 72px; padding: 5px 10px; }
+    #coin-display{ padding: 5px 10px 5px 8px; font-size: 0.82rem; gap: 6px; }
+    #coin-display img{ width: 17px; height: 17px; }
+    #scene-hint{ font-size: 0.74rem; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+
+<!-- PWA: manifest + icons + theme color, so the game can be "installed". -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a1431">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icons/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frostglow">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Quicksand:wght@600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ======================= TOP BAR ======================= -->
+  <div id="topbar">
+    <div id="brand">
+      <h1>❄️ Frostglow</h1>
+      <span class="tag">cozy Christmas village</span>
+    </div>
+    <div id="topbar-controls">
+      <div id="level-display">
+        <div class="lvl-top"><span id="day-night-icon">🌙</span><span id="level-badge">Lv 1</span></div>
+        <div id="xp-bar-track"><div id="xp-bar-fill"></div></div>
+      </div>
+      <div id="coin-display">
+        <img src="art/coin.webp" alt="">
+        <span id="coin-count">0</span>
+      </div>
+      <button class="toggle-btn" id="music-toggle-btn" title="Toggle Christmas music" aria-label="Toggle Christmas music">🎵</button>
+      <button class="toggle-btn" id="snow-toggle-btn" title="Snowfall on/off" aria-label="Toggle snowfall">❄️</button>
+      <button class="toggle-btn" id="sfx-toggle-btn" title="Toggle bells &amp; sound effects" aria-label="Toggle bells and sound effects">🔔</button>
+      <button id="shop-toggle-btn">🎁 Shop</button>
+    </div>
+    <div id="lights" aria-hidden="true"></div>
+  </div>
+
+  <!-- ======================= MAIN SCENE ======================= -->
+  <div id="main-wrap">
+    <div id="scene-frame">
+      <canvas id="sceneCanvas" width="820" height="500"></canvas>
+      <div id="item-tooltip">
+        <button class="it-close" id="it-close-btn" title="Close">✕</button>
+        <div class="it-title"><span class="it-rarity-dot" id="it-rarity-dot"></span><span id="it-name">Name</span></div>
+        <div class="it-stats" id="it-stats">Stats here</div>
+        <button class="it-sell-btn" id="it-sell-btn">💰 Sell</button>
+      </div>
+    </div>
+  </div>
+  <p id="scene-hint">Tap the snow to drop a cookie 🍪 for hungry critters &nbsp;·&nbsp; Tap anything to hear it ♪ &nbsp;·&nbsp; Tap a dark building to string lights on it ✨ &nbsp;·&nbsp; Drag buildings to rearrange &nbsp;·&nbsp; Tap the big star ⭐</p>
+
+  <div id="toast-stack"></div>
+
+  <!-- ======================= SIDE PANEL ======================= -->
+  <div id="shop-overlay"></div>
+  <div id="shop-panel">
+    <button id="shop-close-btn" title="Close">✕</button>
+    <h2 id="panel-title">The Gift Shop</h2>
+
+    <div id="panel-tabs">
+      <button class="panel-tab-btn active" data-tab="shop">🎁 Shop</button>
+      <button class="panel-tab-btn" data-tab="village">🏘️ My Village</button>
+      <button class="panel-tab-btn" data-tab="collection">📖 Collection</button>
+    </div>
+
+    <!-- SHOP TAB -->
+    <div class="panel-tab-content active" id="tab-shop">
+      <div class="shop-card">
+        <img id="shop-pack-img" src="art/gift_box.webp" alt="Gift Box">
+        <div>
+          <strong>Mystery Gift Box</strong>
+          <div class="odds">
+            <b class="rarity-common">Common 70%</b> · <b class="rarity-rare">Rare 25%</b> · <b class="rarity-legendary">Legendary 5%</b><br>
+            (a random item among the ones you've unlocked)
+          </div>
+        </div>
+        <button class="buy-btn" id="buy-pack-btn">Buy for 100 ⭐</button>
+      </div>
+
+      <a class="support-link" id="support-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none">☕ Tip the creator</a>
+
+      <button class="ad-btn" id="watch-ad-btn">▶ Watch Ad for +250 Stars</button>
+
+      <div id="shop-stats">
+        <div>Village Level: <b id="stat-level">1</b></div>
+        <div>Things in the village: <b id="stat-item-count">0</b></div>
+        <div>Stars per second: <b id="stat-cps">0</b>/s</div>
+      </div>
+    </div>
+
+    <!-- MY VILLAGE TAB -->
+    <div class="panel-tab-content" id="tab-village">
+      <p style="font-size:0.78rem;color:var(--cream-dim);margin:0;">Sell lit-up buildings &amp; grown critters for stars, or let go of unlit/baby ones you don't want.</p>
+      <div id="village-list"></div>
+    </div>
+
+    <!-- COLLECTION TAB -->
+    <div class="panel-tab-content" id="tab-collection">
+      <p id="collection-hint">Level up (light up buildings &amp; grow critters) to unlock new items — each unlock gifts a free one. Want something specific right now instead of leaving it to chance? Buy it directly below.</p>
+      <div id="collection-grid"></div>
+    </div>
+  </div>
+
+  <!-- ======================= PACK OPENING MODAL ======================= -->
+  <div id="pack-modal-overlay">
+    <div id="pack-modal">
+      <div class="pack-visual shaking" id="pack-visual">
+        <img id="pack-modal-img" src="art/gift_box.webp" alt="Gift">
+      </div>
+      <h3 id="pack-modal-title">Unwrapping...</h3>
+      <p id="pack-modal-sub">Good luck!</p>
+      <div class="reveal-rarity" id="pack-modal-rarity"></div>
+      <img id="pack-reveal-thumb" alt="">
+      <button class="modal-close-btn" id="pack-modal-close-btn">Lovely!</button>
+    </div>
+  </div>
+
+  <!-- ======================= ADVERTISEMENT SLOT ======================= -->
+  <div id="ad-footer-wrapper">
+    <div id="ad-footer-label">ADVERTISEMENT SLOT</div>
+    <div id="ad-footer-slot">Your banner ad network code would mount here (e.g. a 728×90 unit)</div>
+  </div>
+
+<script>
+/* ============================================================================
+   FROSTGLOW v1 — GAME SCRIPT
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------- */
+/* 1. CATALOG, RARITY CONFIG, LEVEL/XP SYSTEM  (economy = Hushreef's)      */
+/* ---------------------------------------------------------------------- */
+const GAME_NAME = "Frostglow";
+
+// Set to true once a real ad network script is wired into the footer slot.
+const SHOW_FOOTER_AD_SLOT = false;
+// Rewarded-video button: logic stays intact, hidden until a real SDK is wired in.
+const SHOW_WATCH_AD_BUTTON = false;
+// Paste your Ko-fi / Buy Me a Coffee / PayPal.me link to show "Tip the creator". "" = hidden.
+const SUPPORT_URL = "";
+
+const SAVE_KEY = "frostglow_save_v1";
+
+const BASE_COIN_RATE = { common: 1, rare: 4, legendary: 14 };
+const SELL_VALUE     = { common: 500, rare: 2500, legendary: 10000 };
+const XP_REWARD      = { common: 10, rare: 25, legendary: 60 };
+const ADD_COST       = { common: 150, rare: 800, legendary: 4000 }; // direct "buy this exact item" price
+const RARITY_COLOR   = { common: "#a8e6c1", rare: "#8fd0ff", legendary: "#ffd27a" };
+const RARITY_LABEL   = { common: "Common", rare: "Rare", legendary: "Legendary" };
+
+const PACK_COST = 100;
+const PACK_ODDS = [ { type: "common", weight: 70 }, { type: "rare", weight: 25 }, { type: "legendary", weight: 5 } ];
+const AD_REWARD = 250;
+const AD_COOLDOWN_MS = 20 * 60 * 1000;
+
+const PELLETS_TO_ADULT = 5;      // taps (buildings) / cookies (critters, ONLY food) until "grown"
+const BABY_SCALE = 0.45;
+const ADULT_SCALE = 1.0;
+
+// Logical scene size (the canvas backing store is scaled up for sharpness).
+const W = 820, H = 500;
+const GROUND_MIN = 336, GROUND_MAX = 478;   // where things may stand (their "feet" y)
+const SIZE_BOOST = 1.25;                    // global multiplier for every sprite's on-screen size
+
+/**
+ * kind:   "piece"   = fixed building / decoration (unlit -> lit by tapping it)
+ *         "critter" = walks around (baby -> adult ONLY by eating cookies; tapping just makes it react)
+ * h:      on-screen height in px at adult scale, mid depth
+ * glow:   [x, y, radius] (fractions of the sprite) for the warm night glow
+ * smoke:  [x, y] chimney position (fractions) for extra puffs (only where the art has none)
+ * rest:   species ids a critter likes to hang around ("tree_*" = any id starting with "tree_")
+ * gait:   "legs" (leg strips swing + lift) | "hop" (bounding) | "glide" (sled slides on the snow)
+ * legs:   hip = row (0..1) where the legs start, cuts = x fractions between leg strips,
+ *         ph = phase of each strip, swing = foot swing (x sprite width), lift = foot lift (x leg height)
+ * native: -1 if the artwork faces LEFT (the code assumes right)
+ * voice:  sound a critter makes when tapped;   tap: what a lit-up building does when tapped
+ */
+const PI = Math.PI;
+const SPECIES = [
+  // ---- level 1-10 ----
+  { id: "cottage_blue",   name: "Blue Cottage",         rarity: "common",    unlockLevel: 1,  kind: "piece",   h: 100, glow: [0.5, 0.6, 0.8],  smoke: [0.74, 0.05], tap: "home" },
+  { id: "reindeer",       name: "Reindeer",             rarity: "common",    unlockLevel: 1,  kind: "critter", h: 80,  speed: 30, rest: ["tree_*", "holly"], voice: "snort", gait: "legs", legs: { hip: 0.70, cuts: [0.17, 0.43], ph: [0, PI, PI], swing: 0.10, lift: 0.25 } },
+  { id: "tree_snow",      name: "Snowy Pine",           rarity: "common",    unlockLevel: 2,  kind: "piece",   h: 108, sway: true, tap: "snowfall" },
+  { id: "rabbit",         name: "Snow Bunny",           rarity: "common",    unlockLevel: 3,  kind: "critter", h: 56,  speed: 36, rest: ["holly", "tree_*", "fence"], voice: "squeak", gait: "hop", hopH: 13 },
+  { id: "snowman",        name: "Snowman",              rarity: "rare",      unlockLevel: 4,  kind: "piece",   h: 88, tap: "snowman" },
+  { id: "kitten",         name: "Scarf Kitten",         rarity: "common",    unlockLevel: 5,  kind: "critter", h: 54,  speed: 34, rest: ["cottage_*", "bakery", "fence"], voice: "meow", gait: "legs", legs: { hip: 0.80, cuts: [0.26, 0.55, 0.78], ph: [0, PI, PI, 0], swing: 0.05, lift: 0.18 } },
+  { id: "cottage_yellow", name: "Yellow Cottage",       rarity: "rare",      unlockLevel: 6,  kind: "piece",   h: 114, glow: [0.5, 0.62, 0.8], tap: "home" },
+  { id: "puppy",          name: "Santa Puppy",          rarity: "common",    unlockLevel: 7,  kind: "critter", h: 58,  speed: 44, rest: ["cottage_*", "postbox", "fence"], voice: "woof", gait: "legs", legs: { hip: 0.78, cuts: [0.25, 0.62], ph: [0, PI, 0], swing: 0.06, lift: 0.16 } },
+  { id: "postbox",        name: "Santa's Mailbox",      rarity: "rare",      unlockLevel: 8,  kind: "piece",   h: 76, tap: "letter" },
+  { id: "penguin",        name: "Cosy Penguin",         rarity: "rare",      unlockLevel: 9,  kind: "critter", h: 58,  speed: 26, waddle: 0.07, rest: ["pond", "snowman"], voice: "honk", gait: "legs", legs: { hip: 0.88, cuts: [0.52], ph: [0, PI], swing: 0.035, lift: 0.45 } },
+  { id: "chapel",         name: "Snowy Chapel",         rarity: "legendary", unlockLevel: 10, kind: "piece",   h: 134, glow: [0.5, 0.62, 0.7], bell: true, tap: "bell" },
+  // ---- level 11-20 ----
+  { id: "fence",          name: "Holly Fence",          rarity: "common",    unlockLevel: 11, kind: "piece",   h: 44, tap: "thud" },
+  { id: "gifts",          name: "Present Tower",        rarity: "rare",      unlockLevel: 12, kind: "piece",   h: 74, tap: "gift" },
+  { id: "elf",            name: "Little Elf",           rarity: "common",    unlockLevel: 13, kind: "critter", h: 68,  speed: 32, rest: ["gifts", "gift_green", "postbox", "market"], voice: "giggle", gait: "legs", legs: { hip: 0.74, cuts: [0.53], ph: [0, PI], swing: 0.09, lift: 0.16 } },
+  { id: "bakery",         name: "Little Bakery",        rarity: "rare",      unlockLevel: 14, kind: "piece",   h: 98,  glow: [0.4, 0.62, 0.8], smoke: [0.8, 0.12], tap: "bake" },
+  { id: "tree_grand",     name: "Grand Christmas Tree", rarity: "legendary", unlockLevel: 15, kind: "piece",   h: 178, glow: [0.5, 0.55, 0.9], sway: true, tap: "ornament" },
+  { id: "squirrel",       name: "Candy Squirrel",       rarity: "common",    unlockLevel: 16, kind: "critter", h: 56,  speed: 40, rest: ["tree_*", "log"], voice: "chatter", gait: "hop", hopH: 8 },
+  { id: "pond",           name: "Skating Pond",         rarity: "rare",      unlockLevel: 17, kind: "piece",   h: 80, tap: "splash" },
+  { id: "owl",            name: "Snowy Owl",            rarity: "rare",      unlockLevel: 18, kind: "critter", h: 62,  speed: 18, rest: ["tree_snow", "tree_elf", "tree_grand", "chapel"], voice: "hoo", gait: "hop", hopH: 5 },
+  { id: "sled_kids",      name: "Sledding Kids",        rarity: "legendary", unlockLevel: 19, kind: "critter", h: 62,  speed: 46, mode: "glide", gait: "glide", native: -1, rest: ["snowman", "pond"], voice: "wheee" },
+  { id: "robin",          name: "Cheery Robin",         rarity: "common",    unlockLevel: 20, kind: "critter", h: 46,  speed: 30, rest: ["tree_*", "holly", "fence", "log"], voice: "chirp", gait: "hop", hopH: 7 },
+  // ---- level 21-30 ----
+  { id: "cottage_red",    name: "Red Cabin",            rarity: "rare",      unlockLevel: 21, kind: "piece",   h: 112, glow: [0.5, 0.62, 0.8], tap: "home" },
+  { id: "fox",            name: "Scarf Fox",            rarity: "rare",      unlockLevel: 22, kind: "critter", h: 56,  speed: 38, rest: ["tree_*", "holly", "log"], voice: "yip", gait: "legs", legs: { hip: 0.80, cuts: [0.34, 0.56, 0.73], ph: [0, PI, PI, 0], swing: 0.055, lift: 0.17 } },
+  { id: "lamppost",       name: "Garland Lamp",         rarity: "common",    unlockLevel: 23, kind: "piece",   h: 108, glow: [0.5, 0.13, 3.2], tap: "lamp" },
+  { id: "polarbear",      name: "Polar Bear",           rarity: "legendary", unlockLevel: 24, kind: "critter", h: 84,  speed: 24, rest: ["snowman", "pond", "rock"], voice: "growl", gait: "legs", legs: { hip: 0.80, cuts: [0.24, 0.70], ph: [0, PI, 0], swing: 0.04, lift: 0.12 } },
+  { id: "gingerbread",    name: "Gingerbread Man",      rarity: "rare",      unlockLevel: 25, kind: "critter", h: 62,  speed: 36, rest: ["bakery", "market", "cottage_*"], voice: "gingerlaugh", gait: "legs", legs: { hip: 0.76, cuts: [0.45], ph: [0, PI], swing: 0.08, lift: 0.14 } },
+  { id: "holly",          name: "Holly Bush",           rarity: "common",    unlockLevel: 26, kind: "piece",   h: 52,  sway: true, tap: "holly" },
+  { id: "market",         name: "Christmas Market",     rarity: "legendary", unlockLevel: 27, kind: "piece",   h: 112, glow: [0.5, 0.55, 0.85], tap: "market" },
+  { id: "cottage_green",  name: "Green Cottage",        rarity: "rare",      unlockLevel: 28, kind: "piece",   h: 112, glow: [0.45, 0.62, 0.8], tap: "home" },
+  { id: "reindeer_white", name: "Star Reindeer",        rarity: "legendary", unlockLevel: 29, kind: "critter", h: 88,  speed: 32, rest: ["tree_grand", "tree_decor", "tree_lit", "chapel"], voice: "magic", gait: "legs", legs: { hip: 0.72, cuts: [0.2, 0.44, 0.62], ph: [0, PI, PI, 0], swing: 0.07, lift: 0.2 } },
+  { id: "tree_lit",       name: "Fairy-Light Fir",      rarity: "common",    unlockLevel: 30, kind: "piece",   h: 108, glow: [0.5, 0.6, 0.8], sway: true, tap: "snowfall" },
+  // ---- level 31+ ----
+  { id: "cottage_pink",   name: "Rose Cottage",         rarity: "rare",      unlockLevel: 31, kind: "piece",   h: 100, glow: [0.5, 0.6, 0.8],  smoke: [0.4, 0.05], tap: "home" },
+  { id: "tree_elf",       name: "Elf Tree House",       rarity: "legendary", unlockLevel: 32, kind: "piece",   h: 150, glow: [0.5, 0.55, 0.8], sway: true, tap: "snowfall" },
+  { id: "tree_decor",     name: "Festive Tree",         rarity: "rare",      unlockLevel: 33, kind: "piece",   h: 126, glow: [0.5, 0.58, 0.85], sway: true, tap: "ornament" },
+  { id: "reindeer_gold",  name: "Golden Reindeer",      rarity: "legendary", unlockLevel: 34, kind: "critter", h: 100, speed: 36, rest: ["tree_grand", "tree_decor", "chapel", "market"], voice: "magic", gait: "legs", legs: { hip: 0.74, cuts: [0.23, 0.49, 0.73], ph: [0, PI, PI, 0], swing: 0.07, lift: 0.2 } },
+  { id: "gift_green",     name: "Ribbon Present",       rarity: "common",    unlockLevel: 35, kind: "piece",   h: 50, tap: "gift" },
+  { id: "wheelbarrow",    name: "Pine Wheelbarrow",     rarity: "common",    unlockLevel: 36, kind: "piece",   h: 56, tap: "squeak" },
+  { id: "cottage_orange", name: "Porch Cottage",        rarity: "rare",      unlockLevel: 37, kind: "piece",   h: 96,  glow: [0.5, 0.6, 0.8],  smoke: [0.68, 0.04], tap: "home" },
+  { id: "signpost",       name: "Snowflake Signpost",   rarity: "common",    unlockLevel: 38, kind: "piece",   h: 62, tap: "creak" },
+  { id: "log",            name: "Christmas Log",            rarity: "common",    unlockLevel: 39, kind: "piece",   h: 34, tap: "thud" },
+  { id: "rock",           name: "Snowy Rock",           rarity: "common",    unlockLevel: 40, kind: "piece",   h: 34, tap: "thud" },
+  { id: "lantern",        name: "Winter Lantern",       rarity: "common",    unlockLevel: 41, kind: "piece",   h: 40,  glow: [0.5, 0.5, 4.5], tap: "lamp" },
+];
+const SPECIES_BY_ID = Object.fromEntries(SPECIES.map(s => [s.id, s]));
+
+function levelXPCost(level) { return 60 + level * 40; }
+function xpIntoLevel(totalXP) {
+  let level = 1, remaining = totalXP;
+  while (remaining >= levelXPCost(level) && level < 9999) { remaining -= levelXPCost(level); level++; }
+  return { level, into: remaining, needed: levelXPCost(level) };
+}
+function unlockedSpeciesOfRarity(rarity, level) { return SPECIES.filter(s => s.rarity === rarity && level >= s.unlockLevel); }
+
+/* ---------------------------------------------------------------------- */
+/* 2. ASSET LOADING                                                        */
+/* ---------------------------------------------------------------------- */
+function loadSprite(src) {
+  const img = new Image();
+  img.loaded = false;
+  img.onload = () => { img.loaded = true; };
+  img.onerror = () => { img.loaded = false; };
+  img.src = src;
+  return img;
+}
+const ART = id => "art/" + id + ".webp";
+const COOKIE_IDS = ["cookie_star", "cookie_star2", "cookie_snowflake", "cookie_tree", "cookie_heart", "cookie_jam", "cookie_ginger", "cookie_cane"];
+const FX_IDS = ["fx_env", "fx_letter", "fx_splash_a", "fx_splash_b", "fx_puff_l1", "fx_puff_l2", "fx_puff_m", "fx_puff_s", "fx_plate", "fx_baguette", "coin", "moon", "gift_box", "gift_green"];
+const SPRITES = { star: loadSprite(ART("star")), sleigh: loadSprite(ART("sleigh")) };
+for (const k of ["night", "dusk", "day"]) for (const p of ["sky_", "hills_", "clouds_"]) SPRITES[p + k] = loadSprite(ART(p + k));
+for (const id of COOKIE_IDS.concat(FX_IDS)) SPRITES[id] = loadSprite(ART(id));
+for (const s of SPECIES) SPRITES[s.id] = loadSprite(ART(s.id));
+
+// "Unlit" version of a sprite (what babies look like): same art, tinted dark
+// blue. Built once per sprite on an offscreen canvas (no ctx.filter needed,
+// so it also works on Safari).
+const dimCache = {};
+function getDimSprite(id) {
+  if (dimCache[id]) return dimCache[id];
+  const img = SPRITES[id];
+  if (!(img && img.loaded)) return null;
+  const c = document.createElement("canvas");
+  const sc = Math.min(1, 260 / Math.max(img.naturalWidth, img.naturalHeight));
+  c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0, c.width, c.height);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(14, 26, 70, 0.52)";
+  g.fillRect(0, 0, c.width, c.height);
+  dimCache[id] = c;
+  return c;
+}
+
+/* ---------------------------------------------------------------------- */
+/* 3. ITEM CLASS (buildings + critters)                                    */
+/* ---------------------------------------------------------------------- */
+function depthScale(y) {
+  const t = Math.max(0, Math.min(1, (y - GROUND_MIN) / (GROUND_MAX - GROUND_MIN)));
+  return 0.8 + 0.34 * t;
+}
+
+/** Draws a walking sprite in two parts: the body stays put, every leg strip below the hip
+ *  swings (shear) and lifts (squash) on its own — so the legs visibly step. */
+function drawLegged(g, img, dw, dh, L, phase, amp) {
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const hipS = Math.round(L.hip * ih), hipD = L.hip * dh, legH = dh - hipD;
+  g.drawImage(img, 0, 0, iw, Math.min(ih, hipS + 1), -dw / 2, -dh, dw, hipD + dh / ih);
+  const cuts = [0, ...L.cuts, 1];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const sxA = Math.max(0, Math.floor(cuts[i] * iw) - (i > 0 ? 1 : 0));
+    const sxB = Math.min(iw, Math.ceil(cuts[i + 1] * iw) + (i < cuts.length - 2 ? 1 : 0));
+    const th = phase + L.ph[i];
+    const k = (Math.sin(th) * L.swing * dw * amp) / legH;
+    const sy = 1 - Math.max(0, Math.cos(th)) * L.lift * amp;
+    g.save();
+    g.translate(0, -dh + hipD);
+    g.transform(1, 0, k, sy, 0, 0);
+    g.drawImage(img, sxA, hipS, sxB - sxA, ih - hipS, -dw / 2 + (sxA / iw) * dw, 0, ((sxB - sxA) / iw) * dw, legH);
+    g.restore();
+  }
+}
+
+class Item {
+  constructor(speciesId, x, y, opts = {}) {
+    this.id = opts.id || (Date.now() + Math.random().toString(16).slice(2));
+    this.speciesId = speciesId;
+    const def = SPECIES_BY_ID[speciesId] || SPECIES_BY_ID.cottage_blue;
+    this.def = def; this.rarity = def.rarity; this.kind = def.kind;
+    this.x = x; this.y = y;
+    this.pelletsEaten = opts.pelletsEaten || 0;
+    this.scale = opts.scale != null ? opts.scale : BABY_SCALE;
+    this.targetScale = this.scale;
+    this.isAdult = opts.isAdult || false;
+    this.coinRate = opts.coinRate != null ? opts.coinRate : BASE_COIN_RATE[this.rarity];
+    this.phase = Math.random() * Math.PI * 2;
+    this.bump = 0;                    // little squash when tapped / fed
+    this.selected = false;
+    this.dragging = false;
+    this.smokeTimer = Math.random() * 2;
+    // critter movement
+    this.vx = 0; this.vy = 0; this.face = Math.random() < 0.5 ? 1 : -1; this.flip = this.face; this.faceSet = this.face; this.turnT = 0; this.walkPhase = Math.random() * 6; this.walkAmp = 0;
+    this.wanderTarget = null; this.wanderTimer = 0;
+    this.isResting = false; this.restTarget = null; this.restDuration = 0;
+    this.restCooldown = 5 + Math.random() * 9;
+    // tap reactions
+    this.hopT = 0; this.shake = 0; this.shakeT = 0; this.flash = 0; this.tapN = 0;
+    this.trail = []; this.trailD = 0; this.trailT = 0; this.sprayT = 0;
+  }
+
+  get drawH() { return this.def.h * SIZE_BOOST * this.scale * depthScale(this.y); }
+  get drawW() {
+    const img = SPRITES[this.speciesId];
+    const ratio = img && img.loaded ? img.naturalWidth / img.naturalHeight : 1;
+    return this.drawH * ratio;
+  }
+  /** Rectangle used for tapping (generous minimum so tiny babies stay tappable). */
+  hitRect() {
+    const w = Math.max(this.drawW, 44), h = Math.max(this.drawH, 48);
+    return { x: this.x - w / 2, y: this.y - h, w, h };
+  }
+
+  tick(dt, treats) {
+    if (Math.abs(this.scale - this.targetScale) > 0.001) {
+      this.scale += (this.targetScale - this.scale) * Math.min(1, dt * 3);
+    } else { this.scale = this.targetScale; }
+    if (this.bump > 0) this.bump = Math.max(0, this.bump - dt * 3.2);
+    if (this.hopT > 0) this.hopT = Math.max(0, this.hopT - dt * 2.4);
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); this.shakeT += dt; }
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 1.6);
+    if (this.kind === "critter") this.tickCritter(dt, treats);
+  }
+
+  tickCritter(dt, treats) {
+    const def = this.def;
+    const speed = def.speed * (this.isAdult ? 1.1 : 1.0);
+
+    let target = null, bestDist = Infinity;
+    for (const t of treats) {
+      if (t.eaten || !t.landed) continue;
+      const d = Math.hypot(t.x - this.x, t.y - this.y);
+      if (d < bestDist) { bestDist = d; target = t; }
+    }
+
+    let dvx = 0, dvy = 0, turn = def.gait === "glide" ? 1.1 : 1.6;
+    if (target) {
+      if (this.isResting) { this.isResting = false; this.restCooldown = 12 + Math.random() * 16; }
+      const dx = target.x - this.x, dy = target.y - this.y, dist = Math.hypot(dx, dy) || 1;
+      dvx = dx / dist * speed * 1.3; dvy = dy / dist * speed * 1.3; turn = def.gait === "glide" ? 2.2 : 4;
+      if (dist < 16 + this.drawW * 0.25) { target.eaten = true; this.onEat(target); }
+    } else if (this.isResting && this.restTarget) {
+      const dx = this.restTarget.x - this.x, dy = this.restTarget.y - this.y, dist = Math.hypot(dx, dy);
+      if (dist > 7) { dvx = dx / dist * speed * 0.7; dvy = dy / dist * speed * 0.7; turn = 3; }
+      else {
+        this.vx *= 0.85; this.vy *= 0.85;
+        this.restDuration -= dt;
+        if (this.restDuration <= 0) { this.isResting = false; this.restCooldown = 18 + Math.random() * 22; }
+      }
+    } else {
+      // time for a break near a favourite spot?
+      this.restCooldown -= dt;
+      if (this.restCooldown <= 0 && def.rest) {
+        const spot = this.pickRestSpot();
+        if (spot) { this.restTarget = spot; this.isResting = true; this.restDuration = 8 + Math.random() * 9; }
+        else this.restCooldown = 15;
+      }
+      this.wanderTimer -= dt;
+      if (!this.wanderTarget || this.wanderTimer <= 0) {
+        this.wanderTarget = this.randomWanderPoint();
+        this.wanderTimer = def.mode === "glide" ? 4 + Math.random() * 4 : 3 + Math.random() * 4;
+      }
+      const dx = this.wanderTarget.x - this.x, dy = this.wanderTarget.y - this.y, dist = Math.hypot(dx, dy) || 1;
+      if (dist < 10) this.wanderTimer = Math.min(this.wanderTimer, 0.4);
+      dvx = dx / dist * speed * 0.7; dvy = dy / dist * speed * 0.7;
+    }
+
+    if (this.turnT > 0) { const hold = 1 - Math.sin(PI * this.turnT) * 0.8; dvx *= hold; dvy *= hold; }   // slow down while turning round, like a real animal
+    this.vx += (dvx - this.vx) * Math.min(1, dt * turn);
+    this.vy += (dvy - this.vy) * Math.min(1, dt * turn);
+    this.x += this.vx * dt; this.y += this.vy * dt;
+
+    const pad = this.drawW * 0.4 + 6;
+    if (this.x < pad) { this.x = pad; this.vx = Math.abs(this.vx); }
+    if (this.x > W - pad) { this.x = W - pad; this.vx = -Math.abs(this.vx); }
+    if (this.y < GROUND_MIN) { this.y = GROUND_MIN; this.vy = Math.abs(this.vy); }
+    if (this.y > GROUND_MAX) { this.y = GROUND_MAX; this.vy = -Math.abs(this.vy); }
+
+    const spd = Math.hypot(this.vx, this.vy);
+    if (Math.abs(this.vx) > 9 || (Math.abs(this.vx) > 3 && Math.sign(this.vx) === this.face)) this.face = this.vx > 0 ? 1 : -1;
+    if (this.face !== this.faceSet) { this.faceSet = this.face; this.turnT = 1; }
+    if (this.turnT > 0) this.turnT = Math.max(0, this.turnT - dt / 0.55);
+    this.flip += (this.face - this.flip) * Math.min(1, dt * 3.6);        // slow, soft turn-around
+    const goal = spd > 3 ? Math.min(1, spd / (def.speed * 0.75)) : 0;
+    this.walkAmp += (goal - this.walkAmp) * Math.min(1, dt * 7);
+    // phase follows the distance travelled, so the feet keep up with the ground
+    const stride = Math.max(14, this.drawW * (def.gait === "hop" ? 0.75 : 0.6));
+    this.walkPhase += (spd * dt / stride) * (def.gait === "hop" ? PI : PI * 2);
+
+    if (def.gait === "glide") {
+      // runner tracks in the snow + a little spray off the back
+      this.trailD += spd * dt;
+      if (spd > 8 && this.trailD > 5) { this.trailD = 0; this.trail.push({ x: this.x, y: this.y - 2 }); if (this.trail.length > 46) this.trail.shift(); }
+      else if (spd <= 8 && this.trail.length) { this.trailT += dt; if (this.trailT > 0.12) { this.trailT = 0; this.trail.shift(); } }
+      this.sprayT -= dt;
+      if (spd > 14 && this.sprayT <= 0) {
+        this.sprayT = 0.07;
+        fxSpray(this.x - Math.sign(this.vx || 1) * this.drawW * 0.36, this.y - 2, Math.sign(this.vx || 1), 1);
+      }
+    }
+  }
+
+  drawTrail(g) {
+    const tr = this.trail; if (tr.length < 2) return;
+    g.save(); g.lineCap = "round"; g.lineWidth = 1.3; g.strokeStyle = "#7f93c9";
+    for (let i = 1; i < tr.length; i++) {
+      g.globalAlpha = 0.34 * (i / tr.length);
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.moveTo(tr[i - 1].x, tr[i - 1].y + side * 2.8); g.lineTo(tr[i].x, tr[i].y + side * 2.8); g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  randomWanderPoint() {
+    const pad = 50;
+    if (this.def.mode === "glide") {
+      // sled glides in long horizontal runs
+      return { x: pad + Math.random() * (W - pad * 2), y: GROUND_MIN + 20 + Math.random() * (GROUND_MAX - GROUND_MIN - 25) };
+    }
+    return { x: pad + Math.random() * (W - pad * 2), y: GROUND_MIN + Math.random() * (GROUND_MAX - GROUND_MIN) };
+  }
+
+  /** A spot next to a favourite building (e.g. a reindeer by a fir tree). */
+  pickRestSpot() {
+    const wanted = this.def.rest || [];
+    const likes = id => wanted.some(w => w.endsWith("*") ? id.startsWith(w.slice(0, -1)) : id === w);
+    const cands = state.items.filter(o => o !== this && o.kind === "piece" && likes(o.speciesId));
+    if (!cands.length) return null;
+    const o = cands[Math.floor(Math.random() * cands.length)];
+    const side = Math.random() < 0.5 ? -1 : 1;
+    return { x: Math.max(30, Math.min(W - 30, o.x + side * (o.drawW * 0.5 + 24))), y: Math.min(GROUND_MAX, Math.max(GROUND_MIN, o.y + 6)) };
+  }
+
+  /** A critter ate a cookie, or a building got a string of lights. */
+  onEat(treat) {
+    this.bump = 1;
+    if (treat) { fxCrumbs(treat.x, treat.y - 6); Sound.sfx("munch"); }
+    if (this.isAdult) return;
+    this.pelletsEaten++;
+    if (!treat) Sound.sfx("tink"); else setTimeout(() => Sound.sfx("tink"), 120);
+    spawnSparkles(this.x, this.y - this.drawH * 0.6, 7, ["#ffe9a8", "#ffffff", "#ffd27a"]);
+    if (this.pelletsEaten >= PELLETS_TO_ADULT) {
+      this.isAdult = true;
+      this.targetScale = ADULT_SCALE;
+      this.coinRate = BASE_COIN_RATE[this.rarity] * 2;
+      const sp = this.def;
+      spawnToast(this.kind === "piece" ? `✨ Your ${sp.name} is all lit up! Income doubled.` : `✨ Your ${sp.name} grew up! Income doubled.`);
+      spawnSparkles(this.x, this.y - this.drawH * 0.5, 26, ["#ffe9a8", "#fff", "#ff9d8a", "#bfe3ff"]);
+      Sound.sfx("sparkle");
+      gainXP(XP_REWARD[this.rarity]);
+      renderVillageList();
+      updateShopStats();
+    } else if (document.getElementById("shop-panel").classList.contains("open")) {
+      renderVillageList();
+    }
+  }
+
+  draw(g, now) {
+    const img = SPRITES[this.speciesId], def = this.def;
+    const dh = this.drawH, dw = this.drawW, ds = depthScale(this.y);
+
+    // soft contact shadow on the snow
+    g.save();
+    g.fillStyle = "rgba(46, 64, 130, 0.20)";
+    g.beginPath(); g.ellipse(this.x, this.y - 1, Math.max(10, dw * 0.4), Math.max(3, dh * 0.055), 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    // warm glow behind lit buildings at night (additive); a tap makes it flare
+    const nightGlow = sceneLight.night > 0.02;
+    if (this.isAdult && def.glow && (nightGlow || this.flash > 0)) {
+      const [gx, gy, gr] = def.glow;
+      const cx = this.x + (gx - 0.5) * dw, cy = this.y - dh + gy * dh;
+      const r = Math.max(dw, dh * 0.6) * gr * 0.62;
+      const flick = 0.9 + 0.1 * Math.sin(now * 0.0017 + this.phase) + 0.04 * Math.sin(now * 0.0053 + this.phase * 2);
+      const a = 0.30 * sceneLight.night * flick + 0.5 * Math.max(0, this.flash);
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      const grad = g.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+      grad.addColorStop(0, `rgba(255,190,100,${a})`);
+      grad.addColorStop(1, "rgba(255,190,100,0)");
+      g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+
+    g.save();
+    g.translate(this.x, this.y);
+    if (this.dragging) g.translate(0, -6);
+
+    let sx = 1, sy = 1, legged = false;
+    if (this.bump > 0) { const k = Math.sin(this.bump * Math.PI); sx = 1 + 0.09 * k; sy = 1 - 0.09 * k; }
+
+    if (this.kind === "critter") {
+      const amp = this.walkAmp;
+      let yoff = 0, rot = 0;
+      if (def.gait === "hop") {
+        const arc = Math.abs(Math.sin(this.walkPhase));
+        yoff = -arc * (def.hopH || 8) * ds * amp;
+        rot = Math.cos(this.walkPhase) * 0.07 * amp;
+        const land = Math.pow(1 - arc, 7) * amp;
+        sy *= 1 + 0.05 * arc * amp - 0.08 * land; sx *= 1 - 0.03 * arc * amp + 0.06 * land;
+      } else if (def.gait === "glide") {
+        rot = Math.max(-0.09, Math.min(0.09, this.vy * 0.004)) * (this.flip < 0 ? -1 : 1) * (def.native || 1) * -1 + Math.sin(now * 0.004 + this.phase) * 0.006 * amp;
+      } else {
+        legged = !!def.legs && amp > 0.03;
+        yoff = -Math.abs(Math.sin(this.walkPhase)) * 1.8 * ds * amp;
+        rot = Math.sin(this.walkPhase) * (def.waddle || 0.012) * amp;
+      }
+      if (this.hopT > 0) yoff -= Math.sin(PI * (1 - this.hopT)) * 14 * ds;
+      g.translate(0, yoff); g.rotate(rot);
+      if (amp < 0.15 && def.gait !== "glide") sy *= 1 + 0.014 * Math.sin(now * 0.0021 + this.phase); // gentle breathing
+      let fx = this.flip * (def.native || 1);
+      if (Math.abs(fx) < 0.4) fx = fx < 0 ? -0.4 : 0.4;                 // never a paper-thin disc
+      const turn = this.turnT > 0 ? Math.sin(PI * this.turnT) : 0;     // 0 -> 1 -> 0 during a turn
+      g.translate(0, -turn * 3 * ds); g.rotate(-turn * 0.05 * this.face);                                   // tiny lift
+      g.scale(fx * sx, sy * (1 + turn * 0.03));
+    } else {
+      if (def.sway) g.rotate(Math.sin(now * 0.0006 + this.phase) * 0.011);
+      if (this.shake > 0) g.rotate(Math.sin(this.shakeT * 26) * 0.04 * this.shake);
+      g.scale(sx, sy);
+    }
+
+    const useDim = !this.isAdult && this.kind === "piece";
+    const spr = useDim ? getDimSprite(this.speciesId) : img;
+    if (spr && (useDim || img.loaded)) {
+      if (legged && img.loaded) drawLegged(g, img, dw, dh, def.legs, this.walkPhase, this.walkAmp);
+      else g.drawImage(spr, -dw / 2, -dh, dw, dh);
+    } else {
+      g.fillStyle = RARITY_COLOR[this.rarity];
+      g.fillRect(-dw / 2, -dh, Math.max(dw, 20), dh || 20);
+    }
+    g.restore();
+
+    // progress dots for unlit / baby items
+    if (!this.isAdult) {
+      const n = PELLETS_TO_ADULT, gap = 9, x0 = this.x - ((n - 1) * gap) / 2, yy = this.y - dh - 12;
+      g.save();
+      for (let i = 0; i < n; i++) {
+        g.beginPath(); g.arc(x0 + i * gap, yy, 3, 0, Math.PI * 2);
+        if (i < this.pelletsEaten) { g.fillStyle = "#ffd77a"; g.shadowColor = "#ffd77a"; g.shadowBlur = 6; }
+        else { g.fillStyle = "rgba(255,255,255,0.28)"; g.shadowBlur = 0; }
+        g.fill();
+      }
+      g.restore();
+    }
+    if (this.selected) {
+      g.save(); g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 2; g.setLineDash([4, 4]);
+      g.beginPath(); g.ellipse(this.x, this.y - dh * 0.5, dw / 2 + 8, dh / 2 + 8, 0, 0, Math.PI * 2); g.stroke(); g.restore();
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* 4. TREATS, SPARKLES, SMOKE, SNOW                                        */
+/* ---------------------------------------------------------------------- */
+const TREAT_SIZE = 24;
+class Treat {
+  constructor(x, y) {
+    this.x = x;
+    const landY = y >= GROUND_MIN ? Math.min(GROUND_MAX, y) : GROUND_MIN + (GROUND_MAX - GROUND_MIN) * (0.25 + Math.random() * 0.5);
+    this.y = Math.min(y, landY); this.landY = landY;
+    this.landed = this.y >= this.landY - 0.5;
+    this.eaten = false; this.age = 0; this.spin = Math.random() * 6;
+    this.cookie = COOKIE_IDS[(Math.random() * COOKIE_IDS.length) | 0];
+    this.tilt = (Math.random() - 0.5) * 0.7;
+  }
+  tick(dt) {
+    this.age += dt;
+    if (!this.landed) { this.y += 150 * dt; this.spin += dt * 4; if (this.y >= this.landY) { this.y = this.landY; this.landed = true; } }
+    if (this.age > 40) this.eaten = true; // quietly melt away if nobody wants it
+  }
+  draw(g) {
+    const fade = this.age > 34 ? Math.max(0, (40 - this.age) / 6) : 1;
+    const img = SPRITES[this.cookie];
+    const th = this.cookie === "cookie_cane" ? TREAT_SIZE * 1.15 : TREAT_SIZE;
+    if (this.landed) { // faint shadow
+      g.save(); g.globalAlpha = 0.2 * fade; g.fillStyle = "#2a3a78";
+      g.beginPath(); g.ellipse(this.x, this.y, th * 0.42, th * 0.14, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+    g.save(); g.globalAlpha = fade;
+    g.translate(this.x, this.y - th * 0.45); g.rotate(this.landed ? this.tilt : this.spin);
+    if (img && img.loaded) {
+      const tw = th * img.naturalWidth / img.naturalHeight;
+      g.drawImage(img, -tw / 2, -th / 2, tw, th);
+    } else { g.fillStyle = "#d9a15b"; g.beginPath(); g.arc(0, 0, th / 2, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+}
+
+let treats = [];
+let sparkles = [];
+function spawnSparkles(x, y, n, colors) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 25 + Math.random() * 80;
+    sparkles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 25, life: 0, max: 0.7 + Math.random() * 0.7, size: 2 + Math.random() * 3.5, color: colors[(Math.random() * colors.length) | 0] });
+  }
+  if (sparkles.length > 260) sparkles.splice(0, sparkles.length - 260);
+}
+function drawStar4(g, x, y, r, rot) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = rot + (i * Math.PI) / 4, rr = i % 2 === 0 ? r : r * 0.28;
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+}
+function updateSparkles(dt) {
+  for (const p of sparkles) { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; p.vx *= 0.985; }
+  sparkles = sparkles.filter(p => p.life < p.max);
+}
+function drawSparkles(g) {
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (const p of sparkles) {
+    const k = 1 - p.life / p.max;
+    g.globalAlpha = Math.min(1, k * 1.4); g.fillStyle = p.color;
+    drawStar4(g, p.x, p.y, p.size * (0.5 + k), p.life * 3); g.fill();
+  }
+  g.restore();
+}
+
+/* ---- tap effects (letters, splashes, snow clumps, hearts ...) ---------- */
+let fxList = [];
+function addFx(o) { o.t = 0; fxList.push(o); if (fxList.length > 160) fxList.shift(); return o; }
+function updateFx(dt) {
+  for (const f of fxList) { if (f.delay > 0) { f.delay -= dt; continue; } f.t += dt; if (f.update) f.update(f, dt); }
+  fxList = fxList.filter(f => f.t < f.life);
+}
+function drawFx(g) { for (const f of fxList) if (!(f.delay > 0) && f.draw) f.draw(g, f); }
+function drawFxSprite(g, id, x, y, w, rot, alpha, ay) {
+  const img = SPRITES[id]; if (!(img && img.loaded)) return;
+  const h = w * img.naturalHeight / img.naturalWidth;
+  g.save(); g.globalAlpha = Math.max(0, Math.min(1, alpha == null ? 1 : alpha)); g.translate(x, y); g.rotate(rot || 0);
+  g.drawImage(img, -w / 2, -h * (ay == null ? 0.5 : ay), w, h); g.restore();
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function drawDot(g, f) {
+  const k = f.t / f.life;
+  g.save(); g.globalAlpha = (f.a || 0.7) * (1 - k); g.fillStyle = f.color || "#fff";
+  g.beginPath(); g.arc(f.x, f.y, f.r * (1 + (f.grow || 0) * k), 0, PI * 2); g.fill(); g.restore();
+}
+function fxDust(x, y, n, spread) {
+  for (let i = 0; i < n; i++) addFx({ life: rnd(0.6, 1), x: x + rnd(-0.5, 0.5) * spread, y: y - rnd(0, 4), vx: rnd(-20, 20), vy: -rnd(8, 26), r: rnd(2, 4.5), grow: 0.8,
+    update(f, dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.96; f.vy += 14 * dt; }, draw: drawDot });
+}
+function fxSpray(x, y, dir, n) {
+  for (let i = 0; i < n; i++) addFx({ life: rnd(0.45, 0.8), x: x + rnd(-3, 3), y, vx: -dir * rnd(14, 46) + rnd(-12, 12), vy: -rnd(14, 38), r: rnd(1.2, 2.6), a: 0.85,
+    update(f, dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 130 * dt; if (f.y > y + 3) { f.y = y + 3; f.vy = 0; f.vx *= 0.8; } }, draw: drawDot });
+}
+function fxCrumbs(x, y) {
+  const cols = ["#d9a15b", "#f4e3c1", "#b9773a", "#fff6ea"];
+  for (let i = 0; i < 9; i++) addFx({ life: rnd(0.5, 0.9), x: x + rnd(-4, 4), y, vx: rnd(-34, 34), vy: -rnd(30, 80), r: rnd(1, 2.2), a: 1, color: cols[i % 4],
+    update(f, dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; }, draw: drawDot });
+}
+function drawHeartShape(g, x, y, s) {
+  g.beginPath(); g.moveTo(x, y + s * 0.9);
+  g.bezierCurveTo(x - s * 1.6, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4);
+  g.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.6, y - s * 0.2, x, y + s * 0.9); g.fill();
+}
+function fxHearts(it) {
+  for (let i = 0; i < 3; i++) addFx({ delay: i * 0.12, life: 1.2, x: it.x + rnd(-0.25, 0.25) * it.drawW, y: it.y - it.drawH * 0.85, vx: rnd(-8, 8), size: rnd(3.5, 5.5),
+    update(f, dt) { f.y -= 28 * dt; f.x += f.vx * dt; },
+    draw(g, f) { g.save(); g.globalAlpha = 1 - smoothstep(0.6, 1, f.t / f.life); g.fillStyle = "#ff7b9c"; drawHeartShape(g, f.x + Math.sin(f.t * 5) * 3, f.y, f.size); g.restore(); } });
+}
+/** "I'm hungry" thought bubble with a cookie (a baby that gets tapped asks for food). */
+function fxHungry(it) {
+  const cookie = COOKIE_IDS[(Math.random() * COOKIE_IDS.length) | 0];
+  addFx({ life: 1.7, x: it.x + it.drawW * 0.25, y: it.y - it.drawH - 24,
+    update(f, dt) { f.y -= 7 * dt; },
+    draw(g, f) {
+      const a = 1 - smoothstep(0.7, 1, f.t / f.life), pop = Math.min(1, f.t * 6);
+      g.save(); g.globalAlpha = a; g.translate(f.x, f.y); g.scale(pop, pop);
+      g.fillStyle = "rgba(255,255,255,0.93)"; g.beginPath(); g.arc(0, 0, 14, 0, PI * 2); g.fill();
+      g.beginPath(); g.arc(-8, 16, 3.2, 0, PI * 2); g.arc(-12, 22, 1.8, 0, PI * 2); g.fill();
+      drawFxSprite(g, cookie, 0, 0, 19, 0.15, 1);
+      g.restore();
+    } });
+}
+function fxSnowFall(it) {
+  it.shake = 1;
+  const dw = it.drawW, dh = it.drawH, ds = depthScale(it.y), ids = ["fx_puff_l1", "fx_puff_l2", "fx_puff_m", "fx_puff_s"];
+  for (let i = 0; i < 11; i++) {
+    const id = ids[(Math.random() * ids.length) | 0];
+    const size = (id === "fx_puff_s" ? 8 : id === "fx_puff_m" ? 12 : 17) * rnd(0.9, 1.35) * ds;
+    addFx({ delay: rnd(0, 0.4), life: 4, x: it.x + rnd(-0.34, 0.34) * dw, y: it.y - dh * rnd(0.3, 0.88), vx: rnd(-12, 12), vy: rnd(10, 30), rot: rnd(0, 6), vr: rnd(-3, 3), size, id,
+      floor: it.y + rnd(-5, 7), landed: false, tl: 0,
+      update(f, dt) {
+        if (!f.landed) { f.vy += 300 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.y >= f.floor) { f.y = f.floor; f.landed = true; fxDust(f.x, f.y, 3, 10); } }
+        else { f.tl += dt; if (f.tl > 0.5) f.t = f.life; }
+      },
+      draw(g, f) { const k = f.landed ? f.tl / 0.5 : 0; drawFxSprite(g, f.id, f.x, f.y, f.size * (1 - 0.35 * k), f.rot, 1 - k, 0.7); } });
+  }
+  fxDust(it.x, it.y - dh * 0.6, 6, dw * 0.6);
+  Sound.sfx("fwump");
+}
+function fxSplash(it) {
+  const dw = it.drawW, dh = it.drawH, ds = depthScale(it.y);
+  const cx = it.x + rnd(-0.18, 0.18) * dw, cy = it.y - dh * 0.2, id = Math.random() < 0.5 ? "fx_splash_a" : "fx_splash_b";
+  addFx({ life: 0.9, x: cx, y: cy,
+    draw(g, f) { const k = f.t / f.life, sc = 0.4 + 0.7 * Math.min(1, k * 2.4); drawFxSprite(g, id, f.x, f.y, 46 * ds * sc, 0, 1 - smoothstep(0.5, 1, k), 0.85); } });
+  for (let i = 0; i < 12; i++) addFx({ life: rnd(0.55, 0.9), x: cx + rnd(-8, 8), y: cy - 4, vx: rnd(-46, 46), vy: -rnd(70, 140), r: rnd(1.3, 2.8), a: 0.9, color: "#d6efff",
+    update(f, dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 330 * dt; }, draw: drawDot });
+  it.shake = 0.5;
+  Sound.sfx("splash");
+}
+function fxGiftDrop(it) {
+  const ds = depthScale(it.y), id = Math.random() < 0.5 ? "gift_box" : "gift_green", dir = Math.random() < 0.5 ? -1 : 1;
+  const x0 = it.x + rnd(-0.25, 0.25) * it.drawW, y0 = it.y - it.drawH * rnd(0.45, 0.7), gy = it.y + rnd(2, 8);
+  addFx({ life: 3.2, x: x0, y: y0, vx: dir * rnd(14, 26) * ds, vy: -rnd(40, 70), rot: 0, vr: dir * rnd(1.5, 3), landed: false, bounces: 0,
+    update(f, dt) {
+      if (f.landed) return;
+      f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+      if (f.y >= gy) { f.y = gy; if (f.bounces < 2) { f.bounces++; f.vy = -f.vy * 0.38; f.vx *= 0.6; f.vr *= 0.5; Sound.sfx("thud"); fxDust(f.x, gy, 2, 8); } else { f.landed = true; f.rot = 0; spawnSparkles(f.x, gy - 10, 8, ["#fff3c4", "#ff9d8a", "#8fe3a8"]); Sound.sfx("chime"); } }
+    },
+    draw(g, f) { drawFxSprite(g, id, f.x, f.y, 26 * ds, f.rot, 1 - smoothstep(0.78, 1, f.t / f.life), 1); } });
+}
+function fxLetter(it) {
+  const ds = depthScale(it.y), x0 = it.x, y0 = it.y - it.drawH * 0.6;
+  addFx({ life: 2.6, x: x0, y: y0, burst: false,
+    draw(g, f) {
+      const t = f.t;
+      if (t < 0.7) { const k = t / 0.7, e = 1 - Math.pow(1 - k, 3); drawFxSprite(g, "fx_env", f.x, f.y - 6 - e * 40, (16 + 14 * e) * ds, (k - 0.5) * 0.4, 1); }
+      else {
+        if (!f.burst) { f.burst = true; spawnSparkles(f.x, f.y - 46, 10, ["#fff3c4", "#ffffff", "#ff9d8a", "#8fe3a8"]); }
+        const k = (t - 0.7) / 1.9;
+        drawFxSprite(g, "fx_letter", f.x + Math.sin(k * 5) * 14, f.y - 46 + k * 58, 34 * ds, Math.sin(k * 5 + 1) * 0.32, 1 - smoothstep(0.7, 1, k));
+      }
+    } });
+  Sound.sfx("letter");
+}
+function fxBake(it) {
+  const dw = it.drawW, dh = it.drawH, ds = depthScale(it.y), id = it.tapN % 2 ? "fx_plate" : "fx_baguette";
+  addFx({ life: 1.9, x: it.x - dw * 0.05, y: it.y - dh * 0.5,
+    draw(g, f) { const k = f.t / f.life, e = 1 - Math.pow(1 - Math.min(1, k * 2), 3); drawFxSprite(g, id, f.x, f.y - e * 42 - Math.sin(f.t * 5) * 1.5, (id === "fx_plate" ? 30 : 34) * ds * (0.5 + 0.5 * e), Math.sin(f.t * 3) * 0.08, 1 - smoothstep(0.7, 1, k)); } });
+  if (it.def.smoke) for (let i = 0; i < 5; i++) smoke.push({ x: it.x + (it.def.smoke[0] - 0.5) * dw + rnd(-3, 3), y: it.y - dh + it.def.smoke[1] * dh, vx: rnd(3, 9), vy: -rnd(14, 26), life: -i * 0.12, max: rnd(2.8, 3.6), r: rnd(2, 3.5) });
+  spawnSparkles(it.x, it.y - dh * 0.5, 8, ["#ffe9a8", "#ffffff"]);
+  Sound.sfx("ding");
+}
+function fxCoins(it) {
+  const ds = depthScale(it.y);
+  for (let i = 0; i < 4; i++) addFx({ delay: i * 0.08, life: 1.1, x: it.x + rnd(-14, 14), y: it.y - it.drawH * 0.55, vx: rnd(-22, 22), vy: -rnd(90, 130),
+    update(f, dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 320 * dt; },
+    draw(g, f) { drawFxSprite(g, "coin", f.x, f.y, 13 * ds * Math.abs(Math.cos(f.t * 9)) + 3, 0, 1 - smoothstep(0.65, 1, f.t / f.life)); } });
+  Sound.sfx("shopbell");
+}
+
+let smoke = [];
+function updateSmoke(dt) {
+  for (const it of state.items) {
+    if (!it.isAdult || !it.def.smoke) continue;
+    it.smokeTimer -= dt;
+    if (it.smokeTimer <= 0) {
+      it.smokeTimer = 0.55 + Math.random() * 0.5;
+      const dw = it.drawW, dh = it.drawH;
+      smoke.push({ x: it.x + (it.def.smoke[0] - 0.5) * dw, y: it.y - dh + it.def.smoke[1] * dh, vx: 4 + Math.random() * 5, vy: -(12 + Math.random() * 8), life: 0, max: 3.2 + Math.random() * 1.2, r: 2 + Math.random() * 1.5 * (dh / 100) });
+    }
+  }
+  for (const p of smoke) { p.life += dt; if (p.life < 0) continue; p.x += (p.vx + Math.sin(p.life * 1.6 + p.x) * 4) * dt; p.y += p.vy * dt; p.r += dt * 3.2; }
+  smoke = smoke.filter(p => p.life < p.max);
+}
+function drawSmoke(g) {
+  g.save();
+  for (const p of smoke) {
+    if (p.life < 0) continue;
+    const k = p.life / p.max;
+    g.globalAlpha = 0.42 * (1 - k) * Math.min(1, p.life * 3);
+    g.fillStyle = "#f5f1ec"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+// Falling snow: three depth layers (small+slow far, big+faster near).
+const REDUCED_MOTION = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FLAKES = [];
+(function initSnow() {
+  const n = REDUCED_MOTION ? 45 : 150;
+  for (let i = 0; i < n; i++) {
+    const layer = i % 3; // 0 far, 1 mid, 2 near
+    const r = [1.0, 1.8, 2.9][layer] * (0.8 + Math.random() * 0.5);
+    FLAKES.push({ x: Math.random() * W, y: Math.random() * H, r, vy: [14, 26, 44][layer] * (0.8 + Math.random() * 0.5), sway: Math.random() * 6.28, swayAmp: 6 + Math.random() * 14, swaySpeed: 0.5 + Math.random() * 1.1, a: [0.55, 0.75, 0.9][layer], layer });
+  }
+})();
+let windPhase = 0;
+let snowAmt = 1;   // eases 0..1 so the snow fades out / in when toggled
+function updateSnow(dt) {
+  snowAmt += ((state.snowOn ? 1 : 0) - snowAmt) * Math.min(1, dt * 1.8);
+  if (!state.snowOn && snowAmt < 0.01) { snowAmt = 0; return; }
+  windPhase += dt * 0.18;
+  const wind = Math.sin(windPhase) * 10 + Math.sin(windPhase * 2.7) * 4;
+  for (const f of FLAKES) {
+    f.y += f.vy * dt; f.sway += f.swaySpeed * dt;
+    f.x += (Math.sin(f.sway) * f.swayAmp * 0.6 + wind * (0.5 + f.layer * 0.25)) * dt;
+    if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+    if (f.x > W + 8) f.x = -8; else if (f.x < -8) f.x = W + 8;
+  }
+}
+function drawSnow(g) {
+  if (snowAmt < 0.01) return;
+  g.save();
+  for (const f of FLAKES) {
+    g.globalAlpha = f.a * snowAmt;
+    if (f.r > 2.3) {
+      const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.5);
+      grad.addColorStop(0, "rgba(255,255,255,0.95)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad; g.beginPath(); g.arc(f.x, f.y, f.r * 1.5, 0, Math.PI * 2); g.fill();
+    } else {
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(f.x, f.y, f.r, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.restore();
+}
+
+/* ---------------------------------------------------------------------- */
+/* 5. DAY / NIGHT (real clock) + SKY                                       */
+/* ---------------------------------------------------------------------- */
+function getDayPhase() {
+  const d = new Date();
+  return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400;
+}
+function getBrightness(phase) { return (1 - Math.cos(phase * Math.PI * 2)) / 2; } // 0 = midnight, 1 = noon
+function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+// Time of day from the real clock. Keyframes: [hour, night, dusk, day] weights.
+const SKY_KEYS = [[0, 1, 0, 0], [5.75, 1, 0, 0], [7, 0, 1, 0], [8.5, 0, 0, 1], [16.25, 0, 0, 1], [17.5, 0, 1, 0], [19, 1, 0, 0], [24, 1, 0, 0]];
+function skyMix(h) {
+  for (let i = 0; i < SKY_KEYS.length - 1; i++) {
+    const a = SKY_KEYS[i], b = SKY_KEYS[i + 1];
+    if (h >= a[0] && h <= b[0]) { const t = smoothstep(a[0], b[0], h); return { n: a[1] + (b[1] - a[1]) * t, d: a[2] + (b[2] - a[2]) * t, y: a[3] + (b[3] - a[3]) * t }; }
+  }
+  return { n: 1, d: 0, y: 0 };
+}
+
+// Computed once per frame; read by items (glow) and the sky.
+const sceneLight = { b: 0, day: 0, night: 1, dusk: 0, hour: 0, mix: { n: 1, d: 0, y: 0 } };
+function updateLight() {
+  const d = new Date();
+  const h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  const m = skyMix(h);
+  sceneLight.hour = h; sceneLight.mix = m;
+  sceneLight.day = m.y; sceneLight.dusk = m.d;
+  sceneLight.night = Math.min(1, m.n + 0.6 * m.d);
+  sceneLight.b = m.y + 0.5 * m.d + 0.001;
+}
+
+// Little twinkling stars scattered across the upper sky.
+const SKY_STARS = [];
+(function initSkyStars() {
+  let seed = 7; const rnd2 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) SKY_STARS.push({ x: rnd2() * W, y: rnd2() * H * 0.4, r: 1.4 + rnd2() * 2.6, speed: 0.6 + rnd2() * 1.6, phase: rnd2() * 6.28 });
+})();
+
+// Cloud atlas (6 clouds per sheet; same layout for day / dusk / night sheets).
+const CLOUD_RECTS = [{ x: 4, y: 4, w: 250, h: 51 }, { x: 4, y: 63, w: 250, h: 55 }, { x: 4, y: 126, w: 206, h: 63 }, { x: 4, y: 197, w: 182, h: 74 }, { x: 4, y: 279, w: 248, h: 78 }, { x: 4, y: 365, w: 220, h: 65 }];
+const CLOUDS = [
+  { r: 0, x0: 60, y: 58, s: 0.52, v: 3.4 }, { r: 3, x0: 330, y: 122, s: 0.46, v: 2.0 }, { r: 2, x0: 560, y: 44, s: 0.58, v: 4.2 },
+  { r: 4, x0: 760, y: 150, s: 0.42, v: 2.6 }, { r: 1, x0: 200, y: 176, s: 0.44, v: 1.7 }, { r: 5, x0: 650, y: 98, s: 0.5, v: 3.0 },
+];
+
+/** Paints a night/dusk/day layer set: night as the base, dusk then day cross-faded on top. */
+function eachSkyLayer(fn) {
+  const m = sceneLight.mix;
+  fn("night", 1);
+  if (1 - m.n > 0.003) fn("dusk", 1 - m.n);
+  if (m.y > 0.003) fn("day", m.y);
+}
+function drawLayer(g, prefix, kind, alpha, x, y, w, h) {
+  const im = SPRITES[prefix + kind];
+  if (!(im && im.loaded)) return false;
+  g.save(); g.globalAlpha = alpha; g.drawImage(im, x, y, w, h); g.restore(); return true;
+}
+
+function drawCelestials(g, now) {
+  const L = sceneLight, h = L.hour, m = L.mix;
+  g.save();
+  // moon: rises at 17:30, sets at 07:00
+  const mp = ((h - 17.5 + 24) % 24) / 13.5;
+  if (mp >= 0 && mp <= 1) {
+    const a = (1 - m.y) * smoothstep(0, 0.07, mp) * (1 - smoothstep(0.93, 1, mp));
+    const x = W * (0.30 + 0.66 * mp), y = 240 - Math.sin(PI * mp) * 178;
+    if (a > 0.01) {
+      g.globalCompositeOperation = "lighter";
+      const gr = g.createRadialGradient(x, y, 6, x, y, 78);
+      gr.addColorStop(0, `rgba(190,210,255,${0.28 * a})`); gr.addColorStop(1, "rgba(190,210,255,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, 78, 0, PI * 2); g.fill();
+      g.globalCompositeOperation = "source-over";
+      drawFxSprite(g, "moon", x, y, 46, 0, a);
+    }
+  }
+  // sun: 07:15 -> 17:15
+  const sp = (h - 7.25) / 10;
+  if (sp > -0.05 && sp < 1.05) {
+    const a = smoothstep(-0.05, 0.02, sp) * (1 - smoothstep(0.98, 1.05, sp));
+    const e = Math.sin(PI * Math.max(0, Math.min(1, sp)));
+    const x = W * (0.30 + 0.66 * Math.max(0, Math.min(1, sp))), y = 240 - e * 178;
+    const warm = 1 - Math.pow(e, 0.5);
+    const cr = 255, cg = Math.round(244 - 84 * warm), cb = Math.round(208 - 120 * warm);
+    g.globalCompositeOperation = "lighter";
+    const R = 105 + 30 * warm;
+    const gr = g.createRadialGradient(x, y, 4, x, y, R);
+    gr.addColorStop(0, `rgba(${cr},${cg},${cb},${0.62 * a})`); gr.addColorStop(0.3, `rgba(${cr},${cg},${cb},${0.2 * a})`); gr.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, PI * 2); g.fill();
+    g.globalCompositeOperation = "source-over";
+    const core = g.createRadialGradient(x, y, 2, x, y, 17);
+    core.addColorStop(0, `rgba(255,252,236,${0.98 * a})`); core.addColorStop(0.7, `rgba(${cr},${cg},${cb},${0.9 * a})`); core.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.fillStyle = core; g.beginPath(); g.arc(x, y, 17, 0, PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+function drawClouds(g, now) {
+  const t = now * 0.001;
+  eachSkyLayer((kind, alpha) => {
+    const atlas = SPRITES["clouds_" + kind];
+    if (!(atlas && atlas.loaded)) return;
+    g.save(); g.globalAlpha = alpha * 0.92;
+    for (const c of CLOUDS) {
+      const r = CLOUD_RECTS[c.r], w = r.w * c.s, hh = r.h * c.s, span = W + w * 2;
+      const x = ((c.x0 + t * c.v) % span + span) % span - w;
+      g.drawImage(atlas, r.x, r.y, r.w, r.h, x, c.y, w, hh);
+    }
+    g.restore();
+  });
+}
+
+function drawBackground(g, now) {
+  const L = sceneLight, m = L.mix;
+  let ok = false;
+  eachSkyLayer((kind, a) => { if (drawLayer(g, "sky_", kind, kind === "night" ? 1 : a, 0, 0, W, H)) ok = true; });
+  if (!ok) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#0b1a45"); gr.addColorStop(1, "#3a5594"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+
+  // twinkling stars (night, and a few at dusk/dawn)
+  const vis = Math.min(1, m.n + 0.35 * m.d);
+  if (vis > 0.02) {
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (const s of SKY_STARS) {
+      const tw = Math.max(0, Math.sin(now * 0.001 * s.speed + s.phase));
+      g.globalAlpha = (0.15 + 0.85 * tw * tw) * vis; g.fillStyle = "#fff8e0";
+      drawStar4(g, s.x, s.y, s.r * (0.7 + 0.5 * tw), 0); g.fill();
+    }
+    g.restore();
+  }
+  drawCelestials(g, now);
+  drawClouds(g, now);
+  // hills stand in front of sun / moon / clouds (they set behind them)
+  const hy = 342 * H / 750, hh = 409 * H / 750;
+  eachSkyLayer((kind, a) => drawLayer(g, "hills_", kind, kind === "night" ? 1 : a, 0, hy, W, hh));
+}
+
+/* ---------------------------------------------------------------------- */
+/* 6. THE BIG STAR — twinkling sky star = clickable bonus (like the chest) */
+/* ---------------------------------------------------------------------- */
+const STAR_POS = { x: 262, y: 88, size: 92 };
+const STAR_BONUS_AMOUNT = 400;
+const STAR_COOLDOWN_MS = 3 * 60 * 60 * 1000; // 3 hours
+function isStarReady() { return Date.now() - (state.lastStarClaim || 0) >= STAR_COOLDOWN_MS; }
+let starFlash = 0; // 0..1 burst after claiming
+
+function formatDuration(ms) {
+  if (ms <= 0) return "0m";
+  const totalMin = Math.ceil(ms / 60000);
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function drawBigStar(g, now) {
+  const img = SPRITES.star;
+  const ready = isStarReady();
+  const t = now / 1000;
+  // flicker: several incommensurate sines, so it twinkles but never looks like a metronome
+  const tw = 0.5 + 0.25 * Math.sin(t * 2.1) + 0.15 * Math.sin(t * 3.7 + 1.3) + 0.10 * Math.sin(t * 7.9 + 0.4);
+  const base = ready ? 1 : 0.72;
+  const pulse = 1 + 0.045 * Math.sin(t * 2.4) + 0.03 * Math.sin(t * 5.3) + starFlash * 0.22;
+  const size = STAR_POS.size * pulse;
+  const x = STAR_POS.x, y = STAR_POS.y;
+  const glowK = (0.55 + 0.45 * tw) * base * (0.55 + 0.45 * Math.max(sceneLight.night, 0.35)) + starFlash * 0.6;
+
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  // soft halo
+  const R = size * (1.15 + 0.12 * tw);
+  const halo = g.createRadialGradient(x, y, size * 0.1, x, y, R);
+  halo.addColorStop(0, `rgba(255,214,120,${0.55 * glowK})`); halo.addColorStop(0.5, `rgba(255,190,90,${0.16 * glowK})`); halo.addColorStop(1, "rgba(255,190,90,0)");
+  g.fillStyle = halo; g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
+  // long thin rays that shimmer
+  g.translate(x, y);
+  for (let i = 0; i < 4; i++) {
+    const a = i * (Math.PI / 4) + Math.sin(t * 0.4) * 0.05;
+    const len = size * (1.05 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + i * 1.7))) * (0.7 + 0.3 * tw);
+    g.save(); g.rotate(a);
+    const lg = g.createLinearGradient(-len, 0, len, 0);
+    lg.addColorStop(0, "rgba(255,230,160,0)"); lg.addColorStop(0.5, `rgba(255,236,176,${0.55 * glowK})`); lg.addColorStop(1, "rgba(255,230,160,0)");
+    g.fillStyle = lg; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -1.8); g.lineTo(len, 0); g.lineTo(0, 1.8); g.closePath(); g.fill();
+    g.restore();
+  }
+  g.restore();
+
+  // the star itself, gently rocking
+  if (img && img.loaded) {
+    const ratio = img.naturalWidth / img.naturalHeight;
+    const dh = size, dw = size * ratio;
+    g.save(); g.translate(x, y); g.rotate(Math.sin(t * 0.9) * 0.05);
+    g.globalAlpha = 0.82 + 0.18 * tw + (ready ? 0 : -0.12);
+    g.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    // extra twinkle highlight on top
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.28 * tw * base + starFlash * 0.5;
+    g.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
+  }
+  // ready cue: tiny sparkles drifting off the star
+  if (ready && Math.random() < 0.06) spawnSparkles(x + (Math.random() - 0.5) * size * 0.8, y + (Math.random() - 0.5) * size * 0.8, 1, ["#fff3c4", "#ffd27a"]);
+}
+function starHit(p) { return Math.hypot(p.x - STAR_POS.x, p.y - STAR_POS.y) <= STAR_POS.size * 0.6; }
+
+function handleStarClick() {
+  if (isStarReady()) {
+    state.coins += STAR_BONUS_AMOUNT;
+    state.lastStarClaim = Date.now();
+    starFlash = 1;
+    spawnSparkles(STAR_POS.x, STAR_POS.y, 40, ["#fff3c4", "#ffd27a", "#ffffff", "#ffb36b"]);
+    updateCoinDisplay(); updateShopStats(); updateCollectionAffordability();
+    spawnToast(`⭐ Christmas Star bonus: +${STAR_BONUS_AMOUNT} stars!`);
+    Sound.sfx("jingle"); Sound.sfx("sparkle");
+    saveGame();
+  } else {
+    const remaining = STAR_COOLDOWN_MS - (Date.now() - (state.lastStarClaim || 0));
+    spawnToast(`🌟 The star recharges in ${formatDuration(remaining)}`);
+    Sound.sfx("tink");
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* 7. SANTA — a rare magical visitor (no economy, pure delight)            */
+/* ---------------------------------------------------------------------- */
+const SANTA_MIN_GAP_MS = 45 * 60 * 1000;
+const SANTA_MAX_GAP_MS = 90 * 60 * 1000;
+const SANTA_FIRST_MIN_MS = 3 * 60 * 1000;
+const SANTA_FIRST_MAX_MS = 6 * 60 * 1000;
+
+let santaVisit = null;   // {startTime, duration, dir, baseY, phase, hoMid}
+let nextSantaTime = 0;
+let santaPos = null;     // last drawn centre/size, for tapping him
+
+function scheduleNextSanta(from) { nextSantaTime = (from || Date.now()) + SANTA_MIN_GAP_MS + Math.random() * (SANTA_MAX_GAP_MS - SANTA_MIN_GAP_MS); }
+function startSantaVisit(force) {
+  if (santaVisit) return;
+  santaVisit = { startTime: Date.now(), duration: 17000 + Math.random() * 3000, dir: Math.random() < 0.5 ? 1 : -1, baseY: H * (0.14 + Math.random() * 0.14), phase: Math.random() * 6.28, hoMid: false, lastTrail: 0 };
+  state.lastSantaVisit = Date.now();
+  spawnToast("🎅 Santa is flying over the village... Ho ho ho!");
+  Sound.sfx("jingle"); setTimeout(() => Sound.sfx("hoho"), 450);
+  if (!force) saveGame();
+}
+function maybeStartSantaVisit() { if (!santaVisit && Date.now() >= nextSantaTime) startSantaVisit(false); }
+
+function drawSanta(g, now) {
+  santaPos = null;
+  if (!santaVisit) return;
+  const img = SPRITES.sleigh;
+  if (!(img && img.loaded)) return;
+  const elapsed = Date.now() - santaVisit.startTime, t = elapsed / santaVisit.duration;
+  if (t >= 1) { santaVisit = null; scheduleNextSanta(); return; }
+  const dh = H * 0.17, dw = dh * img.naturalWidth / img.naturalHeight;
+  const margin = dw * 0.6;
+  const startX = santaVisit.dir > 0 ? -margin : W + margin, endX = santaVisit.dir > 0 ? W + margin : -margin;
+  const x = startX + (endX - startX) * t;
+  const sec = elapsed / 1000;
+  const y = santaVisit.baseY + Math.sin(sec * 1.5 + santaVisit.phase) * 14 + Math.sin(t * Math.PI) * -10;
+  if (!santaVisit.hoMid && t > 0.5) { santaVisit.hoMid = true; Sound.sfx("hoho"); Sound.sfx("jingle"); }
+  santaPos = { x, y, w: dw, h: dh };
+
+  // sparkle trail
+  if (now - santaVisit.lastTrail > 55) {
+    santaVisit.lastTrail = now;
+    const tx = x - santaVisit.dir * dw * 0.45;
+    sparkles.push({ x: tx + (Math.random() - 0.5) * 10, y: y + dh * 0.15 + (Math.random() - 0.5) * 14, vx: -santaVisit.dir * (10 + Math.random() * 14), vy: 8 + Math.random() * 16, life: 0, max: 1.1 + Math.random() * 0.7, size: 1.8 + Math.random() * 2.6, color: Math.random() < 0.5 ? "#fff3c4" : "#ffd27a" });
+  }
+  g.save();
+  g.translate(x, y);
+  if (santaVisit.dir < 0) g.scale(-1, 1);
+  g.rotate(-0.06 + Math.sin(sec * 1.5 + santaVisit.phase) * 0.05);
+  // soft glow under the sleigh
+  g.globalCompositeOperation = "lighter";
+  const gr = g.createRadialGradient(0, 0, 4, 0, 0, dw * 0.55);
+  gr.addColorStop(0, "rgba(255,210,130,0.20)"); gr.addColorStop(1, "rgba(255,210,130,0)");
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, dw * 0.55, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = "source-over";
+  g.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+  g.restore();
+}
+function santaHit(p) {
+  if (!santaPos) return false;
+  return Math.abs(p.x - santaPos.x) <= santaPos.w * 0.55 && Math.abs(p.y - santaPos.y) <= santaPos.h * 0.75;
+}
+
+/* ---------------------------------------------------------------------- */
+/* 8. AUDIO — everything synthesized with WebAudio (no sound files!)       */
+/* ---------------------------------------------------------------------- */
+const NOTE_INDEX = { C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
+function noteFreq(name) {
+  const m = /^([A-G][#b]?)(\d)$/.exec(name);
+  if (!m) return 0;
+  const midi = 12 * (parseInt(m[2], 10) + 1) + NOTE_INDEX[m[1]];
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+// [note, beats] — public-domain carols, played like a music box.
+const SONGS = [
+  { name: "Silent Night", beat: 0.72, notes: [
+    ["G4",1.5],["A4",.5],["G4",1],["E4",3],["G4",1.5],["A4",.5],["G4",1],["E4",3],
+    ["D5",2],["D5",1],["B4",3],["C5",2],["C5",1],["G4",3],
+    ["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3],
+    ["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3],
+    ["D5",2],["D5",1],["F5",1.5],["D5",.5],["B4",1],["C5",3],["E5",3],
+    ["C5",1],["G4",1],["E4",1],["G4",1.5],["F4",.5],["D4",1],["C4",3.5],["R",2.5] ] },
+  { name: "Jingle Bells", beat: 0.34, notes: [
+    ["E4",1],["E4",1],["E4",2],["E4",1],["E4",1],["E4",2],["E4",1],["G4",1],["C4",1.5],["D4",.5],["E4",4],
+    ["F4",1],["F4",1],["F4",1.5],["F4",.5],["F4",1],["E4",1],["E4",1],["E4",.5],["E4",.5],["E4",1],["D4",1],["D4",1],["E4",1],["D4",2],["G4",2],
+    ["E4",1],["E4",1],["E4",2],["E4",1],["E4",1],["E4",2],["E4",1],["G4",1],["C4",1.5],["D4",.5],["E4",4],
+    ["F4",1],["F4",1],["F4",1],["F4",1],["F4",1],["E4",1],["E4",1],["E4",.5],["E4",.5],["G4",1],["G4",1],["F4",1],["D4",1],["C4",4],["R",3] ] },
+  { name: "We Wish You a Merry Christmas", beat: 0.40, notes: [
+    ["D4",1],["G4",1],["G4",.5],["A4",.5],["G4",.5],["F#4",.5],["E4",1],["E4",1],["E4",1],
+    ["A4",1],["A4",.5],["B4",.5],["A4",.5],["G4",.5],["F#4",1],["D4",1],["D4",1],
+    ["B4",1],["B4",.5],["C5",.5],["B4",.5],["A4",.5],["G4",1],["E4",1],["D4",.5],["D4",.5],
+    ["E4",1],["A4",1],["F#4",1],["G4",3],["R",3] ] },
+];
+
+const Sound = (() => {
+  let ac = null, master = null, musicBus = null, sfxBus = null, voiceBus = null, noiseBuf = null;
+  let musicTimer = null, songIdx = 0, noteIdx = 0, nextTime = 0, lastSongEnd = 0;
+
+  function ensure() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ac = new AC(); } catch (e) { return null; }
+    buildGraph(ac);
+    loadSamples(ac);
+    return ac;
+  }
+
+  /** Real recorded critter voices (audio/*.mp3), decoded once; the synthesized versions are the fallback. */
+  const SAMPLE_URLS = { dog1: "audio/dog1.mp3", dog2: "audio/dog2.mp3", cat: "audio/cat.mp3" };
+  const SAMPLES = {};
+  function loadSamples(ctx) {
+    for (const k in SAMPLE_URLS) {
+      try {
+        (SAMPLE_URLS[k].startsWith("data:") ? Promise.resolve(Uint8Array.from(atob(SAMPLE_URLS[k].split(",")[1]), c => c.charCodeAt(0)).buffer) : fetch(SAMPLE_URLS[k]).then(r => r.arrayBuffer())).then(b => ctx.decodeAudioData(b)).then(buf => { SAMPLES[k] = buf; }).catch(() => {});
+      } catch (e) { /* synthesized fallback */ }
+    }
+  }
+  function playSample(ctx, out, t, name, gain, rate) {
+    const buf = SAMPLES[name]; if (!buf) return false;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.playbackRate.value = rate || 1; g.gain.value = gain || 1;
+    src.connect(g); g.connect(out); src.start(t); return true;
+  }
+
+  /** Output chain: bus -> (dry + echo + reverb) -> compressor -> speakers. */
+  function buildGraph(ctx) {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25;
+    comp.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp);
+
+    // reverb: generated impulse response (decaying stereo noise)
+    const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.34; conv.connect(wet); wet.connect(master);
+
+    // echo (a soft twinkly repeat)
+    const delay = ctx.createDelay(1.0); delay.delayTime.value = 0.36;
+    const fb = ctx.createGain(); fb.gain.value = 0.28; const echoOut = ctx.createGain(); echoOut.gain.value = 0.35;
+    delay.connect(fb); fb.connect(delay); delay.connect(echoOut); echoOut.connect(master);
+
+    musicBus = ctx.createGain(); musicBus.gain.value = 0.30;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
+    musicBus.connect(lp); lp.connect(master); lp.connect(conv); lp.connect(delay);
+
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.7;
+    sfxBus.connect(master); sfxBus.connect(conv);
+    voiceBus = ctx.createGain(); voiceBus.gain.value = 0.9; voiceBus.connect(master);   // dry: critter voices must not sound like a well
+
+    noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+
+  /* ---------- voices (take ctx + destination so they can render offline too) ---------- */
+
+  /** Music-box / celesta pluck. */
+  function bell(ctx, out, f, t, dur, vel) {
+    const decay = Math.min(2.2, Math.max(0.5, dur * 1.7));
+    const partials = [[1, 1.0, 1], [2.0, 0.34, 0.55], [3.01, 0.14, 0.35], [4.98, 0.07, 0.18]];
+    for (const [mult, amp, dk] of partials) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f * mult;
+      const peak = 0.20 * vel * amp;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay * dk);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + decay * dk + 0.05);
+    }
+  }
+
+  /** Cluster of tiny metallic pings = sleigh bells / jingle. */
+  function jingle(ctx, out, t, count, spread, nz) {
+    for (let i = 0; i < count; i++) {
+      const tt = t + Math.pow(Math.random(), 1.3) * spread;
+      const f = 3600 + Math.random() * 3800, vel = 0.35 + Math.random() * 0.65;
+      const src = ctx.createBufferSource(); src.buffer = nz; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = 9;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.62 * vel, tt + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.16 + Math.random() * 0.1);
+      src.connect(bp); bp.connect(g); g.connect(out); src.start(tt); src.stop(tt + 0.32);
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f * 0.62;
+      og.gain.setValueAtTime(0.0001, tt); og.gain.linearRampToValueAtTime(0.14 * vel, tt + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.22);
+      o.connect(og); og.connect(out); o.start(tt); o.stop(tt + 0.26);
+    }
+  }
+
+  /** Church-bell strike: inharmonic partials with long decay. */
+  function churchBell(ctx, out, f, t, vel) {
+    const parts = [[0.5, 0.55, 3.2], [1, 1.0, 2.8], [1.19, 0.6, 2.3], [1.5, 0.35, 1.8], [2.0, 0.5, 1.5], [2.74, 0.22, 1.0], [4.07, 0.12, 0.6]];
+    for (const [m, a, d] of parts) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * a * vel, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+    }
+  }
+  function dingDong(ctx, out, t) { churchBell(ctx, out, 784, t, 1); churchBell(ctx, out, 587, t + 0.78, 1); }
+
+  /** One deep "Ho!" — sawtooth through vowel formants, with a breathy start. */
+  function ho(ctx, out, t, f0, dur, amp, nz) {
+    const osc = ctx.createOscillator(); osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f0 * 1.18, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.78, t + dur);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 5.6; lg.gain.value = f0 * 0.022;
+    lfo.connect(lg); lg.connect(osc.frequency);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(amp, t + 0.05);
+    env.gain.setValueAtTime(amp * 0.9, t + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(env);
+    // vowel "o": formants near 500 / 860 / 2500 Hz, plus a little chest body
+    const mix = ctx.createGain(); mix.gain.value = 1;
+    for (const [fr, q, gn] of [[480, 4.5, 1.0], [860, 6, 0.55], [2500, 8, 0.10], [200, 2, 0.5]]) {
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = fr; bp.Q.value = q;
+      const g = ctx.createGain(); g.gain.value = gn;
+      env.connect(bp); bp.connect(g); g.connect(mix);
+    }
+    mix.connect(out);
+    osc.start(t); lfo.start(t); osc.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    // breathy "h"
+    const src = ctx.createBufferSource(); src.buffer = nz;
+    const hp = ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 1500; hp.Q.value = 0.8;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t - 0.03); ng.gain.linearRampToValueAtTime(amp * 0.5, t + 0.015); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    src.connect(hp); hp.connect(ng); ng.connect(out); src.start(Math.max(0, t - 0.03)); src.stop(t + 0.15);
+  }
+  function hoHoHo(ctx, out, t, nz) {
+    ho(ctx, out, t,        122, 0.30, 0.55, nz);
+    ho(ctx, out, t + 0.40, 112, 0.30, 0.55, nz);
+    ho(ctx, out, t + 0.80, 100, 0.50, 0.62, nz);
+  }
+
+
+  /* ---------- little voices: animals & objects (all synthesized) ---------- */
+  function ramp(p, pts, t, dur) {
+    p.setValueAtTime(pts[0][1], t + pts[0][0] * dur);
+    for (let i = 1; i < pts.length; i++) p.linearRampToValueAtTime(pts[i][1], t + pts[i][0] * dur);
+  }
+  /** Pitch contour through moving vowel formants. o: {dur, amp, f:[[u,hz]..], fm:[{c,q,g}], type, vib:[rate,depth], attack} */
+  function voice(ctx, out, t, o) {
+    const dur = o.dur, amp = o.amp;
+    const osc = ctx.createOscillator(); osc.type = o.type || "sawtooth";
+    ramp(osc.frequency, o.f, t, dur);
+    if (o.vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(amp, t + (o.attack || 0.012));
+    env.gain.setValueAtTime(amp * 0.8, t + dur * 0.6);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(env);
+    for (const fm of o.fm) {
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = fm.q || 6;
+      ramp(bp.frequency, fm.c, t, dur);
+      const g = ctx.createGain(); g.gain.value = fm.g != null ? fm.g : 1;
+      env.connect(bp); bp.connect(g); g.connect(out);
+    }
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function tone(ctx, out, t, type, pts, dur, amp, attack) {
+    const o = ctx.createOscillator(); o.type = type; ramp(o.frequency, pts, t, dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + (attack || 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.04);
+  }
+  /** Filtered noise burst (o: {dur, amp, type, q, freq | f:[[u,hz]..], attack}). */
+  function puff(ctx, out, t, nz, o) {
+    const src = ctx.createBufferSource(); src.buffer = nz; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = o.type || "bandpass"; f.Q.value = o.q || 1;
+    if (o.f) ramp(f.frequency, o.f, t, o.dur); else f.frequency.value = o.freq;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.amp, t + (o.attack || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + o.dur + 0.05);
+  }
+  /** Dog "wuff": bright, noisy, higher-pitched bark (small friendly dog). */
+  function bark(ctx, out, t, nz, k) {
+    const dur = 0.17;
+    const o = ctx.createOscillator(); o.type = "sawtooth";
+    ramp(o.frequency, [[0, 560 * k], [0.12, 500 * k], [1, 300 * k]], t, dur);
+    const mix = ctx.createGain(); o.connect(mix);
+    const f1 = ctx.createBiquadFilter(); f1.type = "bandpass"; f1.Q.value = 1.1; ramp(f1.frequency, [[0, 1000], [1, 700]], t, dur);
+    const f2 = ctx.createBiquadFilter(); f2.type = "bandpass"; f2.Q.value = 1.2; f2.frequency.value = 2300;
+    const g2 = ctx.createGain(); g2.gain.value = 0.45;
+    mix.connect(f1); mix.connect(f2); f2.connect(g2);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f1.connect(g); g2.connect(g); g.connect(out);
+    o.start(t); o.stop(t + dur + 0.03);
+    puff(ctx, out, t, nz, { dur: 0.09, amp: 0.4, freq: 1800, q: 0.7 });
+  }
+  /** Cat "mi-aow": harmonic-rich saw through two moving formants, fast rise then long fall. */
+  function mew(ctx, out, t, nz) {
+    const dur = 0.7;
+    const o = ctx.createOscillator(); o.type = "sawtooth";
+    ramp(o.frequency, [[0, 480], [0.18, 760], [0.4, 700], [0.75, 560], [1, 380]], t, dur);
+    const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = 9; l.connect(lg); lg.connect(o.frequency);
+    const f1 = ctx.createBiquadFilter(); f1.type = "bandpass"; f1.Q.value = 1.6; ramp(f1.frequency, [[0, 450], [0.22, 560], [0.5, 900], [1, 650]], t, dur);
+    const f2 = ctx.createBiquadFilter(); f2.type = "bandpass"; f2.Q.value = 2; ramp(f2.frequency, [[0, 2600], [0.22, 2500], [0.5, 1500], [1, 1100]], t, dur);
+    const g2 = ctx.createGain(); g2.gain.value = 0.55;
+    o.connect(f1); o.connect(f2); f2.connect(g2);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.05); g.gain.setValueAtTime(0.8, t + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f1.connect(g); g2.connect(g); g.connect(out);
+    o.start(t); l.start(t); o.stop(t + dur + 0.03); l.stop(t + dur + 0.03);
+    puff(ctx, out, t, nz, { dur: 0.1, amp: 0.1, freq: 3500, q: 0.7 });
+  }
+  const VOX = {
+    woof(ctx, out, t, nz) { if (playSample(ctx, out, t, Math.random() < 0.5 ? "dog1" : "dog2", 1.5, 0.97 + Math.random() * 0.08)) return; [0, 0.22].forEach((d, i) => bark(ctx, out, t + d, nz, i ? 0.9 : 1)); },
+    meow(ctx, out, t, nz) { if (playSample(ctx, out, t, "cat", 1.5, 0.97 + Math.random() * 0.08)) return; mew(ctx, out, t, nz); },
+    chirp(ctx, out, t) { [[0, 3000, 4300, 0.07], [0.11, 4200, 3200, 0.06], [0.2, 3400, 4800, 0.08], [0.33, 4600, 3500, 0.07], [0.44, 3300, 4400, 0.1]].forEach(([d, a, b, du]) => tone(ctx, out, t + d, "sine", [[0, a], [1, b]], du, 0.24)); },
+    hoo(ctx, out, t) { [0, 0.6, 0.98].forEach((d, i) => voice(ctx, out, t + d, { type: "triangle", dur: i ? 0.3 : 0.42, amp: 0.7, attack: 0.07, f: [[0, 330], [0.3, 365], [1, 300]], fm: [{ c: [[0, 520], [1, 470]], q: 2 }, { c: [[0, 160], [1, 150]], q: 2, g: 0.8 }] })); },
+    squeak(ctx, out, t, nz) { [0, 0.15].forEach(d => tone(ctx, out, t + d, "sine", [[0, 1900], [0.5, 2700], [1, 2100]], 0.11, 0.26)); puff(ctx, out, t + 0.3, nz, { type: "lowpass", freq: 170, dur: 0.1, amp: 0.5 }); },
+    honk(ctx, out, t) { [0, 0.3].forEach((d, i) => voice(ctx, out, t + d, { dur: 0.26, amp: 0.55, f: [[0, i ? 380 : 430], [0.5, i ? 480 : 540], [1, i ? 330 : 390]], fm: [{ c: [[0, 900], [1, 700]], q: 3 }, { c: [[0, 1700], [1, 1500]], q: 4, g: 0.5 }] })); },
+    giggle(ctx, out, t) { for (let i = 0; i < 5; i++) tone(ctx, out, t + i * 0.09, "sine", [[0, 950 + i * 45], [1, 1300 + i * 45]], 0.07, 0.26); bell(ctx, out, 2093, t + 0.45, 0.4, 0.5); },
+    gingerlaugh(ctx, out, t, nz) { for (let i = 0; i < 4; i++) tone(ctx, out, t + i * 0.1, "triangle", [[0, 640 - i * 20], [1, 900 - i * 20]], 0.08, 0.3); puff(ctx, out, t + 0.45, nz, { freq: 2200, q: 1.5, dur: 0.04, amp: 0.4 }); puff(ctx, out, t + 0.5, nz, { freq: 1800, q: 1.5, dur: 0.04, amp: 0.4 }); },
+    chatter(ctx, out, t, nz) { for (let i = 0; i < 7; i++) { puff(ctx, out, t + i * 0.052, nz, { freq: 2600, q: 7, dur: 0.03, amp: 0.45 }); tone(ctx, out, t + i * 0.052, "sine", [[0, 1800], [1, 2300]], 0.03, 0.12); } },
+    yip(ctx, out, t) { [0, 0.26].forEach(d => voice(ctx, out, t + d, { dur: 0.17, amp: 1.5, f: [[0, 760], [0.4, 1180], [1, 860]], fm: [{ c: [[0, 400], [1, 350]], q: 6 }, { c: [[0, 2300], [1, 2400]], q: 8, g: 0.6 }] })); },
+    growl(ctx, out, t, nz) { voice(ctx, out, t, { dur: 0.7, amp: 0.9, attack: 0.05, vib: [30, 12], f: [[0, 95], [0.5, 80], [1, 62]], fm: [{ c: [[0, 420], [1, 380]], q: 3 }, { c: [[0, 900], [1, 700]], q: 3, g: 0.5 }, { c: [[0, 160], [1, 140]], q: 2, g: 0.8 }] }); puff(ctx, out, t, nz, { type: "lowpass", freq: 400, dur: 0.6, amp: 0.2 }); },
+    wheee(ctx, out, t, nz) { voice(ctx, out, t, { type: "sine", dur: 0.6, amp: 0.5, vib: [9, 25], f: [[0, 520], [0.65, 1550], [1, 1350]], fm: [{ c: [[0, 2000], [1, 2000]], q: 0.5 }] }); jingle(ctx, out, t + 0.05, 6, 0.5, nz); },
+    snort(ctx, out, t, nz) { puff(ctx, out, t, nz, { type: "lowpass", freq: 700, q: 0.7, dur: 0.22, amp: 0.7 }); puff(ctx, out, t, nz, { freq: 320, q: 1, dur: 0.2, amp: 0.4 }); jingle(ctx, out, t + 0.05, 5, 0.4, nz); },
+    magic(ctx, out, t, nz) { [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(ctx, out, f, t + i * 0.07, 0.6, 0.8)); jingle(ctx, out, t + 0.1, 7, 0.45, nz); },
+    knock(ctx, out, t, nz) { [0, 0.17].forEach(d => { tone(ctx, out, t + d, "sine", [[0, 190], [1, 90]], 0.09, 0.7); puff(ctx, out, t + d, nz, { type: "lowpass", freq: 1400, dur: 0.05, amp: 0.4 }); }); },
+    thud(ctx, out, t, nz) { tone(ctx, out, t, "sine", [[0, 150], [1, 60]], 0.14, 0.8); puff(ctx, out, t, nz, { type: "lowpass", freq: 900, dur: 0.07, amp: 0.35 }); },
+    letter(ctx, out, t, nz) { puff(ctx, out, t, nz, { f: [[0, 500], [1, 3600]], q: 1.2, dur: 0.32, amp: 0.5 }); bell(ctx, out, 1976, t + 0.34, 0.5, 0.7); },
+    splash(ctx, out, t, nz) { puff(ctx, out, t, nz, { f: [[0, 2800], [1, 700]], q: 0.8, dur: 0.55, amp: 0.8 }); puff(ctx, out, t, nz, { type: "highpass", freq: 2500, dur: 0.25, amp: 0.2 });
+      for (let i = 0; i < 4; i++) { const r = Math.random(); tone(ctx, out, t + 0.1 + i * 0.1 + r * 0.05, "sine", [[0, 500 + r * 300], [1, 1100 + r * 500]], 0.07, 0.2); } },
+    fwump(ctx, out, t, nz) { puff(ctx, out, t, nz, { type: "lowpass", freq: 650, q: 0.7, dur: 0.45, amp: 0.9, attack: 0.03 }); puff(ctx, out, t + 0.05, nz, { type: "highpass", freq: 2200, dur: 0.6, amp: 0.12, attack: 0.1 }); },
+    shopbell(ctx, out, t) { bell(ctx, out, 2093, t, 0.5, 0.9); bell(ctx, out, 2637, t + 0.12, 0.5, 0.8); },
+    creak(ctx, out, t) { voice(ctx, out, t, { dur: 0.5, amp: 1.3, attack: 0.04, f: [[0, 120], [0.3, 170], [0.6, 135], [1, 190]], fm: [{ c: [[0, 700], [1, 900]], q: 12 }, { c: [[0, 1500], [1, 1700]], q: 10, g: 0.4 }] }); },
+    rustle(ctx, out, t, nz) { for (let i = 0; i < 7; i++) puff(ctx, out, t + Math.random() * 0.28, nz, { freq: 5000, q: 1, dur: 0.04, amp: 0.4 }); bell(ctx, out, 784, t + 0.3, 0.5, 0.6); bell(ctx, out, 1046.5, t + 0.4, 0.6, 0.7); },
+    ding(ctx, out, t, nz) { bell(ctx, out, 1760, t, 0.7, 1); puff(ctx, out, t, nz, { freq: 900, q: 1, dur: 0.06, amp: 0.3 }); },
+    chime(ctx, out, t) { bell(ctx, out, 1568, t, 0.7, 0.9); bell(ctx, out, 2093, t + 0.07, 0.7, 0.8); },
+    squeaky(ctx, out, t) { tone(ctx, out, t, "sine", [[0, 700], [0.4, 420], [1, 520]], 0.18, 0.35); bell(ctx, out, 2400, t + 0.15, 0.3, 0.5); },
+    ho1(ctx, out, t, nz) { ho(ctx, out, t, 150, 0.28, 0.6, nz); },
+    ornament(ctx, out, t, nz) { jingle(ctx, out, t, 8, 0.45, nz); bell(ctx, out, 2349, t + 0.2, 0.5, 0.6); },
+    munch(ctx, out, t, nz) { [0, 0.07, 0.13].forEach(d => puff(ctx, out, t + d, nz, { freq: 1800, q: 1.5, dur: 0.035, amp: 0.5 })); puff(ctx, out, t, nz, { type: "lowpass", freq: 400, dur: 0.05, amp: 0.4 }); },
+  };
+
+  /* ---------- public sound effects ---------- */
+  function sfx(name) {
+    if (!state.sfxOn) return;
+    const ctx = ensure(); if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime + 0.01;
+    switch (name) {
+      case "jingle":  jingle(ctx, sfxBus, t, 11, 0.55, noiseBuf); break;
+      case "tink":    bell(ctx, sfxBus, 1318.5, t, 0.5, 0.8); break;
+      case "pop":     { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(980, t + 0.07);
+                        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+                        o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.15); break; }
+      case "sparkle": [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(ctx, sfxBus, f, t + i * 0.085, 0.7, 0.8)); break;
+      case "level":   [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => bell(ctx, sfxBus, f, t + i * 0.11, 0.9, 1)); jingle(ctx, sfxBus, t + 0.4, 9, 0.6, noiseBuf); break;
+      case "dingdong": dingDong(ctx, sfxBus, t); break;
+      case "hoho":    hoHoHo(ctx, sfxBus, t, noiseBuf); break;
+      default:        if (VOX[name]) VOX[name](ctx, (name === "woof" || name === "meow") ? voiceBus : sfxBus, t, noiseBuf);
+    }
+  }
+
+  /* ---------- background music (sequenced carols) ---------- */
+  function musicTick() {
+    musicTimer = null;
+    if (!state.musicOn || !ac || ac.state !== "running") return;
+    const horizon = ac.currentTime + 1.5;
+    while (nextTime < horizon) {
+      const song = SONGS[songIdx];
+      if (noteIdx >= song.notes.length) {
+        songIdx = (songIdx + 1) % SONGS.length; noteIdx = 0;
+        nextTime += 7 + Math.random() * 6; // a breath of silence between carols
+        continue;
+      }
+      const [n, beats] = song.notes[noteIdx++];
+      const dur = beats * song.beat;
+      if (n !== "R") bell(ac, musicBus, noteFreq(n), nextTime, dur, 0.9 + Math.random() * 0.15);
+      nextTime += dur;
+    }
+    musicTimer = setTimeout(musicTick, 300);
+  }
+  function startMusic() {
+    const ctx = ensure(); if (!ctx) return;
+    const go = () => { if (musicTimer) return; nextTime = Math.max(nextTime, ctx.currentTime + 0.35); musicTick(); };
+    if (ctx.state !== "running") ctx.resume().then(go).catch(() => {}); else go();
+  }
+  function stopMusic() { if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; } }
+
+  function unlock() { // call from a user gesture
+    const ctx = ensure(); if (!ctx) return;
+    const after = () => { if (state.musicOn) startMusic(); };
+    if (ctx.state !== "running") ctx.resume().then(after).catch(() => {}); else after();
+  }
+  function applySettings() {
+    if (state.musicOn) { if (ac) startMusic(); } else stopMusic();
+  }
+  function suspend() { if (ac && ac.state === "running") ac.suspend().catch(() => {}); }
+  function resume() { if (ac && ac.state === "suspended" && (state.musicOn || state.sfxOn)) ac.resume().then(() => { if (state.musicOn) { stopMusic(); startMusic(); } }).catch(() => {}); }
+
+  // expose voices for offline rendering / tests
+  return { sfx, unlock, applySettings, suspend, resume, voices: { bell, jingle, churchBell, dingDong, ho, hoHoHo, VOX }, ensure, get noise() { return noiseBuf; } };
+})();
+
+/* ---------------------------------------------------------------------- */
+/* 9. GAME STATE, PERSISTENCE, CORE LOOP                                   */
+/* ---------------------------------------------------------------------- */
+const canvas = document.getElementById("sceneCanvas");
+const ctx = canvas.getContext("2d");
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+
+let state = { coins: 0, xp: 0, items: [], musicOn: true, sfxOn: true, snowOn: true, lastStarClaim: 0, lastAdWatch: 0, lastSantaVisit: 0 };
+let selectedItem = null;
+
+function fitCanvas() {
+  // Fit the scene inside the visible area using BOTH width and height. Space
+  // taken by the top bar, the hint line and the frame padding is measured for
+  // real (not guessed), so this also works in mobile landscape.
+  const topbar = document.getElementById("topbar");
+  const hint = document.getElementById("scene-hint");
+  const topbarH = topbar ? topbar.offsetHeight : 60;
+  const hintH = hint && hint.offsetParent !== null ? hint.offsetHeight + 12 : 0;
+  const landscapeShort = window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+  const framePad = landscapeShort ? 12 + 12 : 20 + 26;
+  const reservedHeight = topbarH + hintH + framePad + 10;
+  const maxW = Math.min(W, window.innerWidth - (landscapeShort ? 28 : 40));
+  const maxH = Math.min(H, window.innerHeight - reservedHeight);
+  const scaleRatio = Math.max(0.2, Math.min(maxW / W, maxH / H));
+  canvas.style.width = (W * scaleRatio) + "px";
+  canvas.style.height = (H * scaleRatio) + "px";
+}
+window.addEventListener("resize", fitCanvas);
+window.addEventListener("orientationchange", () => setTimeout(fitCanvas, 250));
+
+// Background tabs throttle rAF; redraw immediately when coming back, and
+// pause the audio engine while hidden so nothing plays in the background.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) Sound.suspend(); else { Sound.resume(); render(performance.now()); }
+});
+window.addEventListener("focus", () => render(performance.now()));
+
+let lastFrameTime = performance.now();
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+  update(dt);
+  render(now);
+  requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+  updateLight();
+  for (const it of state.items) it.tick(dt, treats);
+  for (const t of treats) t.tick(dt);
+  treats = treats.filter(t => !t.eaten);
+  updateSparkles(dt); updateSmoke(dt); updateSnow(dt); updateFx(dt);
+  if (starFlash > 0) starFlash = Math.max(0, starFlash - dt * 1.3);
+  if (selectedItem) positionTooltipOverItem(selectedItem);
+  updateDayNightIcon();
+  maybeStartSantaVisit();
+}
+
+function render(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(ctx, now);
+  drawBigStar(ctx, now);
+
+  // buildings + critters, back to front
+  const order = [...state.items].sort((a, b) => a.y - b.y);
+  for (const it of state.items) if (it.trail && it.trail.length) it.drawTrail(ctx);
+  for (const t of treats) t.draw(ctx);
+  for (const it of order) it.draw(ctx, now);
+
+  drawSmoke(ctx);
+  drawFx(ctx);
+  drawSanta(ctx, now);
+  drawSparkles(ctx);
+  drawSnow(ctx);
+}
+
+/* ---------------------------------------------------------------------- */
+/* PERSISTENCE                                                             */
+/* ---------------------------------------------------------------------- */
+function saveGame() {
+  try {
+    const payload = {
+      coins: state.coins, xp: state.xp, musicOn: state.musicOn, sfxOn: state.sfxOn, snowOn: state.snowOn,
+      lastStarClaim: state.lastStarClaim || 0, lastAdWatch: state.lastAdWatch || 0, lastSantaVisit: state.lastSantaVisit || 0,
+      items: state.items.map(f => ({ id: f.id, speciesId: f.speciesId, x: f.x, y: f.y, pelletsEaten: f.pelletsEaten, scale: f.scale, isAdult: f.isAdult, coinRate: f.coinRate }))
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch (e) { /* storage full / blocked — the game still runs */ }
+}
+
+function freshStart() {
+  state.coins = 150; state.xp = 0; state.musicOn = true; state.sfxOn = true; state.snowOn = true;
+  state.lastStarClaim = 0; state.lastAdWatch = 0; state.lastSantaVisit = 0;
+  state.items = [
+    new Item("cottage_blue", 330, 400, { isAdult: true, scale: 1, pelletsEaten: PELLETS_TO_ADULT, coinRate: BASE_COIN_RATE.common * 2 }),
+    new Item("reindeer", 560, 430),
+  ];
+}
+
+function loadGame() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  if (!raw) { freshStart(); return; }
+  try {
+    const data = JSON.parse(raw);
+    state.coins = data.coins || 0;
+    state.xp = data.xp || 0;
+    state.musicOn = data.musicOn != null ? data.musicOn : true;
+    state.sfxOn = data.sfxOn != null ? data.sfxOn : true;
+    state.snowOn = data.snowOn != null ? data.snowOn : true;
+    state.lastStarClaim = data.lastStarClaim || 0;
+    state.lastAdWatch = data.lastAdWatch || 0;
+    state.lastSantaVisit = data.lastSantaVisit || 0;
+    state.items = (data.items || []).filter(f => SPECIES_BY_ID[f.speciesId]).map(f =>
+      new Item(f.speciesId, f.x, f.y, { id: f.id, pelletsEaten: f.pelletsEaten, scale: f.scale, isAdult: f.isAdult, coinRate: f.coinRate }));
+  } catch (e) {
+    console.warn(GAME_NAME + ": save data corrupted, starting fresh.", e);
+    freshStart();
+  }
+}
+
+setInterval(saveGame, 5000);
+window.addEventListener("beforeunload", saveGame);
+
+/* ---------------------------------------------------------------------- */
+/* PASSIVE INCOME TICKER — once per second                                 */
+/* ---------------------------------------------------------------------- */
+let lastChimeHour = -1;
+setInterval(() => {
+  let earned = 0;
+  for (const it of state.items) earned += it.isAdult ? it.coinRate : BASE_COIN_RATE[it.rarity];
+  if (earned > 0) { state.coins += earned; updateCoinDisplay(); }
+  updateShopStats();
+  updateCollectionAffordability();
+  updateAdButtonUI();
+
+  // a chapel in the village rings its bells on the hour
+  const d = new Date();
+  if (d.getMinutes() === 0 && d.getHours() !== lastChimeHour) {
+    lastChimeHour = d.getHours();
+    if (!document.hidden && state.items.some(i => i.isAdult && i.def.bell)) Sound.sfx("dingdong");
+  }
+}, 1000);
+
+/* ---------------------------------------------------------------------- */
+/* XP / LEVEL-UP HANDLING                                                  */
+/* ---------------------------------------------------------------------- */
+function gainXP(amount) {
+  const before = xpIntoLevel(state.xp).level;
+  state.xp += amount;
+  const after = xpIntoLevel(state.xp).level;
+  if (after > before) for (let lv = before + 1; lv <= after; lv++) onLevelUp(lv);
+  updateLevelDisplay();
+}
+
+function spawnPoint() { return { x: 70 + Math.random() * (W - 140), y: GROUND_MIN + 10 + Math.random() * (GROUND_MAX - GROUND_MIN - 10) }; }
+
+/** Finds a roomy spot for a new building (best of several random tries). */
+function findFreeSpot(def) {
+  let best = null, bestScore = -1;
+  for (let i = 0; i < 40; i++) {
+    const p = spawnPoint();
+    let score = 1e9;
+    for (const o of state.items) {
+      if (o.kind !== "piece") continue;
+      const need = (o.def.h * 0.5 + def.h * 0.5) * 0.9;
+      const d = Math.hypot((o.x - p.x) * 0.8, (o.y - p.y) * 2.2);
+      score = Math.min(score, d / need);
+    }
+    if (score > bestScore) { bestScore = score; best = p; }
+  }
+  return best || spawnPoint();
+}
+function addItem(speciesId) {
+  const def = SPECIES_BY_ID[speciesId];
+  const p = def.kind === "piece" ? findFreeSpot(def) : spawnPoint();
+  const it = new Item(speciesId, p.x, p.y);
+  state.items.push(it);
+  spawnSparkles(it.x, it.y - 20, 14, ["#fff3c4", "#ffffff", "#ffd27a"]);
+  return it;
+}
+
+function onLevelUp(lv) {
+  spawnToast(`🎉 Village reached Level ${lv}!`);
+  Sound.sfx("level");
+  const newlyUnlocked = SPECIES.filter(s => s.unlockLevel === lv);
+  for (const sp of newlyUnlocked) {
+    addItem(sp.id);
+    spawnToast(`🎁 New: ${sp.name}! A free ${sp.kind === "piece" ? "unlit one" : "baby"} was added.`);
+  }
+  renderVillageList(); renderCollection(); updateShopStats();
+}
+
+function updateLevelDisplay() {
+  const info = xpIntoLevel(state.xp);
+  document.getElementById("level-badge").textContent = "Lv " + info.level;
+  const pct = Math.min(100, Math.round((info.into / info.needed) * 100));
+  document.getElementById("xp-bar-fill").style.width = pct + "%";
+  document.getElementById("stat-level").textContent = info.level;
+}
+function updateDayNightIcon() {
+  const el = document.getElementById("day-night-icon");
+  const icon = sceneLight.b > 0.5 ? "🌞" : "🌙";
+  if (el.textContent !== icon) el.textContent = icon;
+}
+
+/* ---------------------------------------------------------------------- */
+/* 10. INPUT — tap / drag / sell                                           */
+/* ---------------------------------------------------------------------- */
+let pointer = null; // { item, startX, startY, offX, offY, moved }
+
+function canvasPoint(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) * (W / rect.width), y: (e.clientY - rect.top) * (H / rect.height) };
+}
+function hitItem(p) {
+  const order = [...state.items].sort((a, b) => b.y - a.y); // front-most first
+  for (const it of order) {
+    const r = it.hitRect();
+    if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return it;
+  }
+  return null;
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button != null && e.button > 0) return;
+  const p = canvasPoint(e);
+  const it = hitItem(p);
+  pointer = { item: it, startX: p.x, startY: p.y, offX: it ? it.x - p.x : 0, offY: it ? it.y - p.y : 0, moved: false };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+canvas.addEventListener("pointermove", (e) => {
+  const p = canvasPoint(e);
+  if (pointer && pointer.item && pointer.item.kind === "piece") {
+    if (!pointer.moved && Math.hypot(p.x - pointer.startX, p.y - pointer.startY) > 9) {
+      pointer.moved = true; pointer.item.dragging = true; deselectItem();
+    }
+    if (pointer.moved) {
+      const it = pointer.item;
+      it.x = Math.max(20, Math.min(W - 20, p.x + pointer.offX));
+      it.y = Math.max(GROUND_MIN - 8, Math.min(GROUND_MAX, p.y + pointer.offY));
+    }
+  } else if (!pointer) {
+    canvas.style.cursor = (starHit(p) || santaHit(p) || hitItem(p)) ? "pointer" : "default";
+  }
+});
+function endPointer(e, cancelled) {
+  if (!pointer) return;
+  const pt = pointer; pointer = null;
+  if (pt.moved) {
+    pt.item.dragging = false; Sound.sfx("pop"); saveGame();
+    return;
+  }
+  if (cancelled) return;
+  handleTap(canvasPoint(e), pt.item);
+}
+canvas.addEventListener("pointerup", (e) => endPointer(e, false));
+canvas.addEventListener("pointercancel", (e) => endPointer(e, true));
+
+function handleTap(p, item) {
+  Sound.unlock();
+  if (santaHit(p)) { Sound.sfx("hoho"); spawnSparkles(santaPos.x, santaPos.y, 18, ["#fff3c4", "#ffd27a", "#ff9d8a"]); return; }
+  if (starHit(p)) { handleStarClick(); return; }
+  if (item) {
+    // unlit buildings: tapping lights them up
+    if (item.kind === "piece" && !item.isAdult) { lightUp(item); return; }
+    // critters: tapping NEVER feeds or grows them — it just makes them react. Only cookies do.
+    if (item.isAdult) selectItem(item); else deselectItem();
+    reactToTap(item);
+    return;
+  }
+  dropTreat(p.x, p.y);
+  deselectItem();
+}
+
+/** Every item answers a tap with its own sound + little effect. */
+function reactToTap(it) {
+  const d = it.def, dh = it.drawH;
+  it.bump = 1; it.tapN++;
+  if (it.kind === "critter") {
+    it.hopT = 1;
+    Sound.sfx(d.voice || "tink");
+    if (it.isAdult) fxHearts(it); else fxHungry(it);
+    if (d.gait === "glide") fxSpray(it.x - it.drawW * 0.3, it.y - 2, 1, 8);
+    return;
+  }
+  switch (d.tap) {
+    case "home":
+      it.flash = 1; Sound.sfx("knock");
+      if (d.smoke) for (let i = 0; i < 4; i++) smoke.push({ x: it.x + (d.smoke[0] - 0.5) * it.drawW + rnd(-2, 2), y: it.y - dh + d.smoke[1] * dh, vx: rnd(3, 8), vy: -rnd(14, 24), life: -i * 0.1, max: rnd(2.8, 3.4), r: rnd(2, 3.4) });
+      spawnSparkles(it.x, it.y - dh * 0.45, 6, ["#ffe9a8", "#ffd27a"]); break;
+    case "snowfall": fxSnowFall(it); break;
+    case "snowman": it.shake = 1; fxDust(it.x, it.y - dh * 0.7, 6, it.drawW * 0.5); Sound.sfx("ho1"); break;
+    case "letter": it.shake = 0.5; fxLetter(it); break;
+    case "bell": it.flash = 1; Sound.sfx("dingdong"); spawnSparkles(it.x, it.y - dh * 0.85, 10, ["#fff3c4", "#ffd27a"]); break;
+    case "thud": fxDust(it.x, it.y - 2, 4, it.drawW * 0.7); Sound.sfx("thud"); break;
+    case "gift": it.shake = 0.8; spawnSparkles(it.x, it.y - dh * 0.6, 12, ["#ff9d8a", "#8fe3a8", "#fff3c4", "#bfe3ff"]); Sound.sfx("rustle"); break;
+    case "bake": fxBake(it); break;
+    case "ornament": it.shake = 0.6; if (Math.random() < 0.3) fxGiftDrop(it); for (let i = 0; i < 6; i++) spawnSparkles(it.x + rnd(-0.3, 0.3) * it.drawW, it.y - dh * rnd(0.2, 0.85), 2, ["#fff3c4", "#ff9d8a", "#8fd0ff", "#ffd27a"]); Sound.sfx("ornament"); break;
+    case "splash": fxSplash(it); break;
+    case "market": it.shake = 0.5; fxCoins(it); spawnSparkles(it.x, it.y - dh * 0.6, 8, ["#ffd27a", "#fff3c4"]); break;
+    case "lamp": it.flash = 1; spawnSparkles(it.x, it.y - dh * 0.8, 8, ["#fff3c4", "#ffd27a"]); Sound.sfx("chime"); break;
+    case "holly": it.shake = 1; spawnSparkles(it.x, it.y - dh * 0.5, 6, ["#e24a4a", "#ff9d8a"]); Sound.sfx("rustle"); break;
+    case "creak": it.shake = 1; Sound.sfx("creak"); break;
+    case "squeak": it.shake = 0.6; fxDust(it.x, it.y - 2, 3, it.drawW * 0.6); Sound.sfx("squeaky"); break;
+    default: Sound.sfx("tink");
+  }
+}
+
+function lightUp(item) {
+  if (item.isAdult) return;
+  item.onEat();
+  if (!item.isAdult) item.bump = 1;
+}
+function dropTreat(x, y) {
+  if (treats.length >= 12) treats.shift();
+  treats.push(new Treat(x, y));
+}
+
+function selectItem(it) {
+  if (selectedItem) selectedItem.selected = false;
+  selectedItem = it; it.selected = true;
+  showTooltipFor(it);
+}
+function deselectItem() {
+  if (selectedItem) selectedItem.selected = false;
+  selectedItem = null; hideTooltip();
+}
+
+const tooltipEl = document.getElementById("item-tooltip");
+const sceneFrame = document.getElementById("scene-frame");
+
+function showTooltipFor(it) {
+  const sp = it.def;
+  document.getElementById("it-rarity-dot").style.background = RARITY_COLOR[it.rarity];
+  document.getElementById("it-name").textContent = sp.name;
+  document.getElementById("it-stats").innerHTML =
+    `Rarity: <b>${RARITY_LABEL[it.rarity]}</b><br>Status: <b>${it.kind === "piece" ? "Lit up" : "Adult"}</b><br>Earns: <b>${it.coinRate} ⭐/sec</b><br>Sell value: <b>${SELL_VALUE[it.rarity].toLocaleString()} stars</b>` +
+    (sp.bell ? "<br>🔔 <i>Rings its bells on the hour</i>" : "");
+  document.getElementById("it-sell-btn").textContent = "💰 Sell " + sp.name;
+  tooltipEl.style.display = "flex";
+  positionTooltipOverItem(it);
+}
+function positionTooltipOverItem(it) {
+  const rect = canvas.getBoundingClientRect();
+  const frameRect = sceneFrame.getBoundingClientRect();
+  const sx = rect.width / W, sy = rect.height / H;
+  const screenX = (rect.left - frameRect.left) + it.x * sx;
+  const screenY = (rect.top - frameRect.top) + (it.y - it.drawH - 6) * sy;
+  tooltipEl.style.left = Math.max(95, Math.min(frameRect.width - 95, screenX)) + "px";
+  tooltipEl.style.top = Math.max(110, screenY) + "px";
+}
+function hideTooltip() { tooltipEl.style.display = "none"; }
+
+document.getElementById("it-close-btn").addEventListener("click", deselectItem);
+document.getElementById("it-sell-btn").addEventListener("click", () => { if (selectedItem) sellItem(selectedItem); });
+
+function sellItem(it) {
+  if (!it.isAdult) return;
+  const payout = SELL_VALUE[it.rarity];
+  state.coins += payout;
+  state.items = state.items.filter(f => f.id !== it.id);
+  deselectItem();
+  updateCoinDisplay(); updateShopStats(); renderVillageList(); updateCollectionAffordability();
+  spawnToast(`💰 Sold ${it.def.name} for ${payout.toLocaleString()} stars!`);
+  Sound.sfx("tink");
+  saveGame();
+}
+function releaseItem(it) {
+  state.items = state.items.filter(f => f.id !== it.id);
+  if (selectedItem && selectedItem.id === it.id) deselectItem();
+  spawnToast(it.kind === "piece" ? `👋 Packed away an unlit ${it.def.name}.` : `👋 Let a baby ${it.def.name} wander off home.`);
+  renderVillageList(); updateShopStats(); saveGame();
+}
+
+/* ---------------------------------------------------------------------- */
+/* 11. SHOP, PACK-OPENING, COLLECTION & VILLAGE-LIST LOGIC                 */
+/* ---------------------------------------------------------------------- */
+const shopOverlay = document.getElementById("shop-overlay");
+const shopPanel = document.getElementById("shop-panel");
+const shopToggleBtn = document.getElementById("shop-toggle-btn");
+const shopCloseBtn = document.getElementById("shop-close-btn");
+const buyPackBtn = document.getElementById("buy-pack-btn");
+const watchAdBtn = document.getElementById("watch-ad-btn");
+
+function openShop(tab) {
+  shopOverlay.classList.add("open");
+  shopPanel.classList.add("open");
+  updateShopStats(); renderVillageList(); renderCollection(); updateAdButtonUI();
+  if (tab) switchPanelTab(tab);
+}
+function closeShop() { shopOverlay.classList.remove("open"); shopPanel.classList.remove("open"); }
+shopToggleBtn.addEventListener("click", () => { Sound.unlock(); openShop("shop"); });
+shopCloseBtn.addEventListener("click", closeShop);
+shopOverlay.addEventListener("click", closeShop);
+
+document.querySelectorAll(".panel-tab-btn").forEach(btn => btn.addEventListener("click", () => switchPanelTab(btn.dataset.tab)));
+function switchPanelTab(tab) {
+  document.querySelectorAll(".panel-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".panel-tab-content").forEach(c => c.classList.toggle("active", c.id === "tab-" + tab));
+  const titles = { shop: "The Gift Shop", village: "My Village", collection: "Collection" };
+  document.getElementById("panel-title").textContent = titles[tab] || "The Gift Shop";
+}
+
+function updateShopStats() {
+  document.getElementById("stat-item-count").textContent = state.items.length;
+  const cps = state.items.reduce((sum, f) => sum + (f.isAdult ? f.coinRate : BASE_COIN_RATE[f.rarity]), 0);
+  document.getElementById("stat-cps").textContent = cps;
+  buyPackBtn.disabled = state.coins < PACK_COST;
+}
+
+function rollPackRarity() {
+  const totalWeight = PACK_ODDS.reduce((s, o) => s + o.weight, 0);
+  let roll = Math.random() * totalWeight;
+  for (const option of PACK_ODDS) { if (roll < option.weight) return option.type; roll -= option.weight; }
+  return PACK_ODDS[0].type;
+}
+function rollPackSpecies() {
+  const level = xpIntoLevel(state.xp).level;
+  let rarity = rollPackRarity();
+  let pool = unlockedSpeciesOfRarity(rarity, level);
+  const order = ["legendary", "rare", "common"];
+  let idx = order.indexOf(rarity);
+  while (pool.length === 0 && idx < order.length - 1) { idx++; rarity = order[idx]; pool = unlockedSpeciesOfRarity(rarity, level); }
+  if (pool.length === 0) pool = unlockedSpeciesOfRarity("common", level);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+buyPackBtn.addEventListener("click", () => {
+  if (state.coins < PACK_COST) return;
+  Sound.unlock();
+  state.coins -= PACK_COST;
+  updateCoinDisplay(); updateShopStats(); updateCollectionAffordability();
+  openPackModal();
+});
+
+const packModalOverlay = document.getElementById("pack-modal-overlay");
+const packVisual = document.getElementById("pack-visual");
+const packModalTitle = document.getElementById("pack-modal-title");
+const packModalSub = document.getElementById("pack-modal-sub");
+const packModalRarity = document.getElementById("pack-modal-rarity");
+const packModalCloseBtn = document.getElementById("pack-modal-close-btn");
+const packRevealThumb = document.getElementById("pack-reveal-thumb");
+
+function openPackModal() {
+  packVisual.classList.add("shaking");
+  packModalTitle.textContent = "Unwrapping...";
+  packModalSub.textContent = "Good luck!";
+  packModalRarity.textContent = "";
+  packRevealThumb.style.display = "none";
+  packModalCloseBtn.style.display = "none";
+  packModalOverlay.classList.add("open");
+  Sound.sfx("jingle");
+  setTimeout(() => { revealPackResult(rollPackSpecies()); }, 1000);
+}
+function revealPackResult(species) {
+  packVisual.classList.remove("shaking");
+  packModalTitle.textContent = "You got " + (/^[aeiou]/i.test(species.name) ? "an " : "a ") + species.name + "!";
+  packModalSub.textContent = species.kind === "piece" ? "It's unlit — tap it in the village 5 times to light it up!" : "A new baby joins your village — feed it cookies!";
+  packModalRarity.textContent = RARITY_LABEL[species.rarity];
+  packModalRarity.className = "reveal-rarity rarity-" + species.rarity;
+  packRevealThumb.src = ART(species.id);
+  packRevealThumb.style.display = "inline-block";
+  packModalCloseBtn.style.display = "inline-block";
+  if (species.rarity === "legendary") { Sound.sfx("dingdong"); setTimeout(() => Sound.sfx("jingle"), 500); }
+  else if (species.rarity === "rare") { Sound.sfx("sparkle"); Sound.sfx("jingle"); }
+  else Sound.sfx("sparkle");
+
+  addItem(species.id);
+  updateShopStats(); renderVillageList(); saveGame();
+}
+packModalCloseBtn.addEventListener("click", () => packModalOverlay.classList.remove("open"));
+
+function isAdReady() { return Date.now() - (state.lastAdWatch || 0) >= AD_COOLDOWN_MS; }
+function updateAdButtonUI() {
+  if (watchAdBtn.dataset.playing === "1") return;
+  if (isAdReady()) {
+    watchAdBtn.disabled = false;
+    watchAdBtn.textContent = `▶ Watch Ad for +${AD_REWARD} Stars`;
+  } else {
+    const remaining = AD_COOLDOWN_MS - (Date.now() - (state.lastAdWatch || 0));
+    watchAdBtn.disabled = true;
+    watchAdBtn.textContent = `🔒 Recharges in ${formatDuration(remaining)}`;
+  }
+}
+watchAdBtn.addEventListener("click", () => {
+  if (!isAdReady()) { updateAdButtonUI(); return; }
+  watchAdBtn.dataset.playing = "1";
+  watchAdBtn.disabled = true;
+  watchAdBtn.textContent = "▶ Playing ad...";
+  setTimeout(() => {
+    state.coins += AD_REWARD;
+    state.lastAdWatch = Date.now();
+    updateCoinDisplay(); updateShopStats(); updateCollectionAffordability();
+    spawnToast(`🎬 Ad reward: +${AD_REWARD} stars!`);
+    watchAdBtn.dataset.playing = "0";
+    updateAdButtonUI();
+    saveGame();
+  }, 1500);
+});
+
+/* ---- My Village list ---- */
+function renderVillageList() {
+  const list = document.getElementById("village-list");
+  list.innerHTML = "";
+  if (state.items.length === 0) {
+    list.innerHTML = '<p class="empty-hint">Your village is empty — buy a gift box, add something from Collection, or level up for free gifts!</p>';
+    return;
+  }
+  const sorted = [...state.items].sort((a, b) => (b.isAdult - a.isAdult));
+  for (const it of sorted) {
+    const sp = it.def;
+    const row = document.createElement("div");
+    row.className = "item-row";
+    const rateText = it.isAdult ? `${it.coinRate} stars/s` : `${BASE_COIN_RATE[it.rarity]} stars/s (${it.kind === "piece" ? "unlit" : "baby"})`;
+    const stageText = it.isAdult ? (it.kind === "piece" ? "Lit up" : "Adult") : `${it.kind === "piece" ? "Unlit" : "Baby"} · ${it.pelletsEaten}/${PELLETS_TO_ADULT} ${it.kind === "piece" ? "lights" : "cookies"}`;
+    const actionHTML = it.isAdult
+      ? `<button class="ir-action sell" data-id="${it.id}">Sell ${SELL_VALUE[it.rarity].toLocaleString()}⭐</button>`
+      : `<button class="ir-action release" data-id="${it.id}">Release</button>`;
+    row.innerHTML = `
+      <img class="ir-icon" src="${ART(sp.id)}" alt="${sp.name}">
+      <div class="ir-info">
+        <div class="ir-name">${sp.name} <span class="ir-rarity-dot" style="background:${RARITY_COLOR[it.rarity]}"></span></div>
+        <div class="ir-meta">${stageText} · ${rateText}</div>
+      </div>
+      ${actionHTML}`;
+    list.appendChild(row);
+  }
+  list.querySelectorAll(".ir-action.sell").forEach(btn => btn.addEventListener("click", () => {
+    const it = state.items.find(f => f.id === btn.dataset.id); if (it) sellItem(it);
+  }));
+  list.querySelectorAll(".ir-action.release").forEach(btn => btn.addEventListener("click", () => {
+    const it = state.items.find(f => f.id === btn.dataset.id); if (it) releaseItem(it);
+  }));
+}
+
+/* ---- Collection: browse unlocks, and directly add a chosen item ---- */
+function renderCollection() {
+  const grid = document.getElementById("collection-grid");
+  grid.innerHTML = "";
+  const level = xpIntoLevel(state.xp).level;
+  for (const sp of SPECIES) {
+    const unlocked = level >= sp.unlockLevel;
+    const tile = document.createElement("div");
+    tile.className = "collection-tile" + (unlocked ? "" : " locked");
+    if (unlocked) {
+      const cost = ADD_COST[sp.rarity];
+      tile.innerHTML = `
+        <img src="${ART(sp.id)}" alt="${sp.name}">
+        <div class="ct-name">${sp.name}</div>
+        <div class="ct-rarity" style="color:${RARITY_COLOR[sp.rarity]}">${RARITY_LABEL[sp.rarity]}</div>
+        <button class="ct-add-btn" data-species="${sp.id}" data-cost="${cost}">Add ${cost.toLocaleString()}⭐</button>`;
+    } else {
+      tile.innerHTML = `<div class="ct-lock">🔒</div><div class="ct-name">???</div><div class="ct-unlock">Unlocks at Lv.${sp.unlockLevel}</div>`;
+    }
+    grid.appendChild(tile);
+  }
+  grid.querySelectorAll(".ct-add-btn").forEach(btn => {
+    btn.disabled = state.coins < Number(btn.dataset.cost);
+    btn.addEventListener("click", () => adoptSpecies(btn.dataset.species, Number(btn.dataset.cost)));
+  });
+}
+function updateCollectionAffordability() {
+  document.querySelectorAll(".ct-add-btn").forEach(btn => { btn.disabled = state.coins < Number(btn.dataset.cost); });
+}
+function adoptSpecies(speciesId, cost) {
+  if (state.coins < cost) return;
+  state.coins -= cost;
+  addItem(speciesId);
+  const sp = SPECIES_BY_ID[speciesId];
+  spawnToast(sp.kind === "piece" ? `🏠 Added an unlit ${sp.name}!` : `🦌 Adopted a baby ${sp.name}!`);
+  Sound.sfx("pop");
+  updateCoinDisplay(); updateShopStats(); renderVillageList(); updateCollectionAffordability();
+  saveGame();
+}
+
+/* ---------------------------------------------------------------------- */
+/* 12. UI HELPERS                                                          */
+/* ---------------------------------------------------------------------- */
+function updateCoinDisplay() { document.getElementById("coin-count").textContent = Math.floor(state.coins).toLocaleString(); }
+
+const toastStack = document.getElementById("toast-stack");
+function spawnToast(message) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = message;
+  toastStack.appendChild(el);
+  while (toastStack.children.length > 4) toastStack.removeChild(toastStack.firstChild);
+  setTimeout(() => el.remove(), 2900);
+}
+
+// Two independent toggles: carols (music) and bells / sound effects.
+const musicBtn = document.getElementById("music-toggle-btn");
+const sfxBtn = document.getElementById("sfx-toggle-btn");
+const snowBtn = document.getElementById("snow-toggle-btn");
+function refreshToggleButtons() {
+  musicBtn.classList.toggle("off", !state.musicOn);
+  sfxBtn.classList.toggle("off", !state.sfxOn);
+  musicBtn.setAttribute("aria-pressed", String(state.musicOn));
+  sfxBtn.setAttribute("aria-pressed", String(state.sfxOn));
+  snowBtn.classList.toggle("off", !state.snowOn);
+  snowBtn.setAttribute("aria-pressed", String(state.snowOn));
+  snowBtn.title = state.snowOn ? "Stop the snowfall" : "Let it snow again";
+}
+musicBtn.addEventListener("click", () => {
+  state.musicOn = !state.musicOn; refreshToggleButtons();
+  if (state.musicOn) Sound.unlock(); else Sound.applySettings();
+  saveGame();
+});
+snowBtn.addEventListener("click", () => {
+  state.snowOn = !state.snowOn; refreshToggleButtons();
+  spawnToast(state.snowOn ? "❄️ Let it snow!" : "☀️ Snowfall paused");
+  saveGame();
+});
+sfxBtn.addEventListener("click", () => {
+  state.sfxOn = !state.sfxOn; refreshToggleButtons();
+  if (state.sfxOn) { Sound.unlock(); setTimeout(() => Sound.sfx("jingle"), 60); }
+  saveGame();
+});
+
+// Browsers only allow audio after a tap — the first tap anywhere starts the carols.
+function firstGesture() { Sound.unlock(); }
+window.addEventListener("pointerdown", firstGesture, { once: true });
+window.addEventListener("keydown", firstGesture, { once: true });
+
+// Twinkling fairy-light string under the top bar.
+(function buildLights() {
+  const wrap = document.getElementById("lights");
+  const colors = ["#ff6b6b", "#ffd27a", "#7ad7a1", "#8fd0ff", "#ff9de0"];
+  for (let i = 0; i < 34; i++) {
+    const b = document.createElement("i");
+    b.style.setProperty("--c", colors[i % colors.length]);
+    b.style.setProperty("--d", ((i % 5) * 0.52).toFixed(2) + "s");
+    wrap.appendChild(b);
+  }
+})();
+
+/* ---------------------------------------------------------------------- */
+/* 13. BOOT                                                                */
+/* ---------------------------------------------------------------------- */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+
+document.getElementById("ad-footer-wrapper").style.display = SHOW_FOOTER_AD_SLOT ? "" : "none";
+(function () { const a = document.getElementById("support-link"); if (SUPPORT_URL) { a.href = SUPPORT_URL; a.style.display = ""; } })();
+document.getElementById("watch-ad-btn").style.display = SHOW_WATCH_AD_BUTTON ? "" : "none";
+
+loadGame();
+if (state.lastSantaVisit && state.lastSantaVisit > 0) scheduleNextSanta(state.lastSantaVisit);
+else nextSantaTime = Date.now() + SANTA_FIRST_MIN_MS + Math.random() * (SANTA_FIRST_MAX_MS - SANTA_FIRST_MIN_MS);
+updateLight();
+fitCanvas();
+updateCoinDisplay();
+updateLevelDisplay();
+updateShopStats();
+renderVillageList();
+renderCollection();
+updateAdButtonUI();
+refreshToggleButtons();
+requestAnimationFrame(gameLoop);
+
+// Handy for testing from the console: window.__frostglow.santa() calls Santa now.
+window.__frostglow = { santa: () => startSantaVisit(true), state: () => state, Sound };
+</script>
+</body>
+</html>
