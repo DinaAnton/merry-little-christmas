@@ -1,0 +1,19 @@
+{
+  "name": "Escape from the Snowglobe",
+  "short_name": "Snowglobe",
+  "description": "A cozy Christmas click-and-point escape game: help the elf escape from the magic snowglobe.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d2f27",
+  "theme_color": "#0d2f27",
+  "lang": "en",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
