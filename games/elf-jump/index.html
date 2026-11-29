@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000c4e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Elf Jump">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Elf Jump: The Great Ornament Escape – a Christmas doodle-jump game.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<title>Elf Jump: The Great Ornament Escape</title>
+<style>
+  html,body{margin:0;height:100%;background:#00103f;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  body{background:radial-gradient(ellipse at 50% 30%,#0b2a8a 0%,#00103f 70%)}
+  canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    box-shadow:0 0 60px rgba(120,170,255,.25);cursor:default;-webkit-tap-highlight-color:transparent}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   ELF JUMP: THE GREAT ORNAMENT ESCAPE
+   Logical resolution 400x800 (scaled to fit). All units are logical px.
+   ===================================================================== */
+const W = 400, H = 800;
+
+// ---- tuning knobs ----------------------------------------------------
+const GOAL        = 10000;   // world height (units) of the treetop
+const TOTAL_M     = 1800;    // metres displayed at the treetop
+const GRAV        = 1900;
+const JUMP        = 900;     // normal bounce  (~213 units high)
+const SPRING_V    = 1500;
+const CANE_V      = 1250;
+const JET_V       = 820;
+const JET_TIME    = 3.0;
+const MAXV        = 430;     // max horizontal speed
+const LIVES       = 5;
+const STAR_PTS    = 25;
+const WIN_BONUS   = 500;
+const FEET        = 34;      // centre -> feet offset of the elf
+const CAM0        = -624;    // initial camera top (ground sits at y=0)
+const GROUND_BOTTOM = 176;   // world y of the bottom edge of the ground image
+
+const NAMES = ['elf_up','elf_land','elf_hurt','gift1','gift2','gift3','branch_a','branch_b',
+  'branch_ice','branch_broken','ball','star','cane','ball_broken','spring','jetpack','logo',
+  'btn_play','btn_restart','hud_star','moon','bg_ground','bg_sky','bg_summit','tree_top'];
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const IMG = {};
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const lerp  = (a,b,t) => a + (b-a)*t;
+const rand  = (a,b) => a + Math.random()*(b-a);
+const mod   = (a,n) => ((a % n) + n) % n;
+const pick  = arr => arr[(Math.random()*arr.length)|0];
+const fmt   = n => Math.round(n).toLocaleString('en-US');
+
+/* ---------------------------------------------------------------- canvas */
+let scale = 1, dpr = 1;
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  scale = Math.min(innerWidth / W, innerHeight / H);
+  cv.style.width  = (W*scale) + 'px';
+  cv.style.height = (H*scale) + 'px';
+  cv.width  = Math.round(W*scale*dpr);
+  cv.height = Math.round(H*scale*dpr);
+}
+addEventListener('resize', resize);
+resize();
+
+/* ------------------------------------------------------------ persistence */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('elfjump.'+k); return v === null ? d : v; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('elfjump.'+k, v); }catch(e){} }
+};
+let best = parseInt(store.get('best','0'),10) || 0;
+
+/* ============================================================== SOUND ===
+   Everything is synthesised with WebAudio – no audio files needed.        */
+const Snd = (() => {
+  let ac = null, master = null, musicGain = null, noiseBuf = null, jet = null;
+  let muted = store.get('mute','0') === '1';
+  let step = 0, nextT = 0, timer = null;
+  const mtof = m => 440 * Math.pow(2, (m-69)/12);
+
+  function init(){
+    if (ac){ if (ac.state === 'suspended') ac.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    ac = new C();
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ac.destination);
+    musicGain = ac.createGain(); musicGain.gain.value = 0.5; musicGain.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    startMusic();
+  }
+  function voice(f, d, o={}){
+    if (!ac) return;
+    const t = o.t ?? ac.currentTime;
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+    const v = o.v ?? 0.2;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + (o.a ?? 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    osc.connect(g); g.connect(o.dest || master);
+    osc.start(t); osc.stop(t + d + 0.05);
+  }
+  function noise(d, o={}){
+    if (!ac) return;
+    const t = o.t ?? ac.currentTime;
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = o.ftype || 'lowpass';
+    f.frequency.setValueAtTime(o.f || 1500, t);
+    if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(o.v ?? 0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(f); f.connect(g); g.connect(o.dest || master);
+    src.start(t, Math.random()*0.5); src.stop(t + d + 0.05);
+  }
+  function bell(m, d, v, t, dest){
+    const f = mtof(m);
+    voice(f, d, {v, t, dest, a:0.005});
+    voice(f*2.0, d*0.6, {v:v*0.35, t, dest, a:0.005});
+    voice(f*3.01, d*0.3, {v:v*0.12, t, dest, a:0.005});
+  }
+
+  // --- background music: a gentle music-box loop (original tune) ---
+  const MEL = [76,0,79,81, 79,0,76,0, 74,0,76,79, 76,0,72,0,
+               69,0,72,74, 76,0,74,0, 72,0,74,76, 72,0,0,0];
+  const BASS = [48,45,41,43];
+  function startMusic(){
+    nextT = ac.currentTime + 0.15;
+    timer = setInterval(() => {
+      if (!ac || ac.state !== 'running') { if (ac) nextT = Math.max(nextT, ac.currentTime); return; }
+      while (nextT < ac.currentTime + 0.5){
+        const n = MEL[step];
+        if (n) bell(n, 1.1, 0.10, nextT, musicGain);
+        if (step % 8 === 0) bell(BASS[(step/8)|0], 1.6, 0.11, nextT, musicGain);
+        if (step % 2 === 1) noise(0.05, {ftype:'highpass', f:6500, v:0.025, t:nextT, dest:musicGain});
+        nextT += 0.27; step = (step+1) % MEL.length;
+      }
+    }, 120);
+  }
+
+  const api = {
+    init,
+    get muted(){ return muted; },
+    toggle(){ muted = !muted; store.set('mute', muted ? '1':'0'); if (master) master.gain.value = muted ? 0 : 0.9; },
+    suspend(){ if (ac && ac.state === 'running') ac.suspend(); },
+    resume(){ if (ac && ac.state === 'suspended') ac.resume(); },
+    click(){ voice(900, .06, {type:'square', v:.07, f2:600}); },
+    jump(){ voice(300, .16, {v:.20, f2:640}); voice(600, .1, {v:.05, type:'triangle', f2:900}); },
+    spring(){ voice(180, .45, {type:'triangle', v:.28, f2:1100}); voice(360, .35, {v:.12, f2:1600, t: (ac?ac.currentTime:0)+.04}); },
+    cane(){ voice(260, .4, {type:'triangle', v:.25, f2:980}); bell(84, .5, .12, ac?ac.currentTime+.05:0); },
+    star(){ if(!ac)return; const t=ac.currentTime; bell(88,.35,.16,t); bell(95,.5,.16,t+.07); },
+    ice(){ noise(.28,{ftype:'highpass', f:3500, v:.28}); voice(1200,.12,{type:'square',v:.06,f2:300}); voice(500,.2,{type:'sawtooth',v:.05,f2:120,t:(ac?ac.currentTime:0)+.05}); },
+    hurt(){ voice(380,.4,{type:'sawtooth', v:.22, f2:70}); noise(.25,{f:2200,f2:300,v:.25}); },
+    pickup(){ if(!ac)return; const t=ac.currentTime; [72,76,79,84].forEach((m,i)=>bell(m,.3,.13,t+i*.05)); },
+    jetStart(){
+      if (!ac || jet) return;
+      const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = .8;
+      const g = ac.createGain(); g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.22, ac.currentTime+.25);
+      src.connect(f); f.connect(g); g.connect(master); src.start();
+      jet = {src, g};
+    },
+    jetStop(){
+      if (!ac || !jet) return;
+      const j = jet; jet = null;
+      j.g.gain.cancelScheduledValues(ac.currentTime);
+      j.g.gain.setValueAtTime(Math.max(j.g.gain.value,.0001), ac.currentTime);
+      j.g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime+.3);
+      j.src.stop(ac.currentTime+.35);
+    },
+    fall(){ voice(700,.9,{v:.2,f2:60}); },
+    over(){ if(!ac)return; const t=ac.currentTime; [67,64,62,55].forEach((m,i)=>voice(mtof(m),.38,{type:'triangle',v:.22,t:t+i*.3,f2:mtof(m)*.97})); },
+    win(){
+      if(!ac)return; const t=ac.currentTime;
+      [72,76,79,84,79,84,88,91].forEach((m,i)=>{ bell(m,.55,.17,t+i*.13); });
+      [60,64,67,72].forEach(m=>bell(m,1.8,.12,t+1.1));
+      [84,88,91,96].forEach((m,i)=>bell(m,1.2,.1,t+1.15+i*.09));
+    }
+  };
+  return api;
+})();
+
+/* =============================================================== INPUT === */
+const input = { mode:'pointer', tx:W/2, left:false, right:false };
+const hit = (b, x, y) => x >= b.x-b.w/2 && x <= b.x+b.w/2 && y >= b.y-b.h/2 && y <= b.y+b.h/2;
+const BTN_PLAY    = {x:200, y:478, w:170, h:84};
+const BTN_RESTART = {x:200, y:510, w:170, h:82};
+const BTN_MUTE    = {x:W-24, y:30, w:44, h:44};
+const BTN_PAUSE   = {x:W-70, y:30, w:44, h:44};
+
+function toLogical(e){
+  const r = cv.getBoundingClientRect();
+  return { x:(e.clientX - r.left)/r.width*W, y:(e.clientY - r.top)/r.height*H };
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  Snd.init();
+  const p = toLogical(e);
+  input.mode = 'pointer'; input.tx = p.x;
+  if (state === 'title'){ if (hit(BTN_PLAY,p.x,p.y)) { Snd.click(); startGame(); } }
+  else if (state === 'over' || state === 'win'){
+    if (panelReady() && hit(BTN_RESTART,p.x,p.y)) { Snd.click(); startGame(); }
+  }
+  else if (state === 'paused'){ setPaused(false); }
+  else if (state === 'play'){
+    if (hit(BTN_MUTE,p.x,p.y)) { Snd.toggle(); }
+    else if (hit(BTN_PAUSE,p.x,p.y)) { setPaused(true); }
+  }
+  if (state !== 'play' && hit(BTN_MUTE,p.x,p.y)) Snd.toggle();
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+});
+cv.addEventListener('pointermove', e => { const p = toLogical(e); input.mode = 'pointer'; input.tx = p.x; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  Snd.init();
+  if (k === 'ArrowLeft'  || k === 'a' || k === 'A'){ input.left = true;  input.mode = 'keys'; e.preventDefault(); }
+  if (k === 'ArrowRight' || k === 'd' || k === 'D'){ input.right = true; input.mode = 'keys'; e.preventDefault(); }
+  if (k === 'Enter' || k === ' '){
+    e.preventDefault();
+    if (state === 'title' || ((state === 'over' || state === 'win') && panelReady())) { Snd.click(); startGame(); }
+    else if (state === 'paused') setPaused(false);
+  }
+  if (k === 'p' || k === 'P' || k === 'Escape'){
+    if (state === 'play') setPaused(true); else if (state === 'paused') setPaused(false);
+  }
+  if (k === 'm' || k === 'M') Snd.toggle();
+  if ((k === 't' || k === 'T') && state === 'play' && /[?&]test\b/.test(location.search)) window.__elf.teleport(-GOAL + 260);   // test: jump near the treetop
+});
+addEventListener('keyup', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft'  || k === 'a' || k === 'A') input.left = false;
+  if (k === 'ArrowRight' || k === 'd' || k === 'D') input.right = false;
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setPaused(true); });
+addEventListener('blur', () => { if (state === 'play') setPaused(true); });
+
+/* =============================================================== STATE === */
+let state = 'loading';       // loading | title | play | paused | over | win
+let t = 0;                   // global clock (s)
+let camY = CAM0, lastCamY = CAM0;
+let P;                       // the elf
+let plats = [], items = [], enemies = [], parts = [], texts = [];
+let genY, solidStreak, lastEnemyY, lastHazardY, lastJetY, summit, summitBuilt;
+let starsGot, lives, bestY, score, bannerQ, banner, milestones;
+let overT = 0, winT = 0, newBest = false, overReason = '', shake = 0, flash = 0;
+const flakes = Array.from({length:60}, () => ({x:rand(0,W), y:rand(0,H), r:rand(1,3.2), sp:rand(18,48), dr:rand(-12,12), ph:rand(0,6.28)}));
+const twinkles = Array.from({length:70}, () => ({x:rand(0,W), y:rand(0,H), r:rand(.6,1.8), par:rand(.04,.2), ph:rand(0,6.28)}));
+
+const meters = () => clamp(Math.floor(-bestY * TOTAL_M / GOAL), 0, TOTAL_M);
+const panelReady = () => (state === 'over' && overT > 0.9) || (state === 'win' && winT > 4.2);
+
+function resetWorld(){
+  P = {x:W/2, y:-40, vx:0, vy:-JUMP, face:1, land:0, hurt:0, inv:0, jet:0, dead:false, rot:0, deadT:0};
+  camY = lastCamY = CAM0;
+  plats = [{type:'ground', x:W/2, y:0, w:W+400, solid:true}];
+  items = []; enemies = []; parts = []; texts = [];
+  genY = 0; solidStreak = 3; lastEnemyY = 0; lastHazardY = 0; lastJetY = 0;
+  summit = null; summitBuilt = false;
+  starsGot = 0; lives = LIVES; bestY = 0; score = 0;
+  banner = null; bannerQ = []; milestones = {450:'Keep climbing!', 900:'Halfway there!', 1350:'Almost at the top!'};
+  newBest = false; overReason = ''; overT = 0; winT = 0; shake = 0; flash = 0;
+  Snd.jetStop();
+  while (genY > camY - 300) spawnRow();
+}
+
+/* ============================================================ WORLD GEN === */
+function addPlat(type, x, y){
+  const p = {type, x, y, by:y, ph:rand(0,6.28), w:100, vx:0, broken:false, img:'branch_a'};
+  switch (type){
+    case 'move':  p.img = 'branch_b'; p.vx = (Math.random()<.5?-1:1)*rand(50,95); break;
+    case 'ice':   p.img = 'branch_ice'; break;
+    case 'ball':  p.img = 'ball'; p.w = 40; break;
+    case 'cane':  p.img = 'cane'; p.w = 96; break;
+    default:      p.img = Math.random()<.5 ? 'branch_a' : 'branch_b';
+  }
+  plats.push(p);
+  return p;
+}
+
+function spawnRow(){
+  const d = clamp(-genY / GOAL, 0, 1);
+  const gap = Math.min(176, lerp(66, 118, d) * rand(.82, 1.2));
+  const y = genY - gap; genY = y;
+
+  const pc = .06, pb = .10 + .05*d;
+  const pm = d < .15 ? 0 : .04 + .10*d;
+  const pi = d < .20 ? 0 : .04 + .10*d;
+  const r = Math.random();
+  let type = 'branch';
+  if (r < pc) type = 'cane';
+  else if (r < pc+pb) type = 'ball';
+  else if (r < pc+pb+pm) type = 'move';
+  else if (r < pc+pb+pm+pi && solidStreak >= 1) type = 'ice';
+  solidStreak = type === 'ice' ? 0 : solidStreak + 1;
+
+  const x = rand(60, W-60);
+  const p = addPlat(type, x, y);
+
+  if (d > .3 && Math.random() < .15 + .1*d){        // decoy / extra platform
+    const dir = Math.random()<.5 ? -1 : 1;
+    let x2 = x + dir*rand(130, 230);
+    if (x2 < 60 || x2 > W-60) x2 = x - dir*rand(130, 230);
+    addPlat(Math.random()<.55 ? 'ice' : 'branch', clamp(x2, 60, W-60), y + rand(-35, 35));
+  }
+
+  // --- collectibles & power-ups
+  if (Math.random() < .55) items.push({k:'star', x:clamp(x+rand(-35,35),24,W-24), y:y-rand(58,100), ph:rand(0,6.28)});
+  if (Math.random() < .07){                          // little star line in the gap
+    const sx = rand(70, W-70);
+    for (let i=0;i<3;i++) items.push({k:'star', x:sx, y:y+gap*.35+ i*26 - 10, ph:i});
+  }
+  if (type === 'branch' && Math.random() < .05 + .03*d) items.push({k:'spring', plat:p, ox:rand(-22,22), ext:0, ph:0});
+  else if (d > .08 && -y - (-lastJetY) > 1800 && Math.random() < .05 && (type === 'branch' || type === 'ball')){
+    items.push({k:'jet', plat:p, ox:0, ph:rand(0,6.28)}); lastJetY = y;
+  }
+
+  // --- enemies: the Evil Broken Gifts
+  if (d > .08 && lastEnemyY - y > 650 && Math.random() < .12 + .10*d){
+    enemies.push({k:'gift', img:pick(['gift1','gift2','gift3']), x0:rand(100,300), x:200, y0:y+gap*.5, y:y+gap*.5,
+      amp:rand(40,105), sp:rand(.8,1.5), ph:rand(0,6.28), rot:0, r:19});
+    lastEnemyY = y;
+  }
+  // --- broken ornaments (static hazards) show up later on
+  if (d > .30 && lastHazardY - y > 900 && Math.random() < .06 + .05*d){
+    enemies.push({k:'orn', img:'ball_broken', x0:rand(60,340), x:200, y0:y+gap*.45, y:y+gap*.45, amp:0, sp:1, ph:rand(0,6.28), rot:0, r:16});
+    lastHazardY = y;
+  }
+}
+
+function buildSummit(){
+  let y = genY;
+  while (y > -GOAL + 240){ y -= 110; addPlat(Math.random()<.2?'ball':'branch', rand(90,310), y); }
+  const top = addPlat('branch', W/2, -GOAL + 120); top.img = 'branch_a';
+  items.push({k:'spring', plat:top, ox:0, ext:0, ph:0});
+  addPlat('branch', 92, -GOAL + 5);
+  addPlat('branch', 308, -GOAL + 5);
+  summit = {x:W/2, y:-GOAL - 110, r:56};
+  summitBuilt = true;
+  genY = -Infinity;
+}
+
+/* ============================================================== EFFECTS === */
+function burst(x, y, n, o={}){
+  for (let i=0;i<n;i++){
+    const a = rand(0, 6.283), s = rand(o.s0 ?? 40, o.s1 ?? 200);
+    parts.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s + (o.up||0), life:0, max:rand(o.l0 ?? .4, o.l1 ?? .9),
+      size:rand(o.z0 ?? 2, o.z1 ?? 5), col:pick(o.cols || ['#fff']), g:o.g ?? 400, shape:o.shape || 'dot', rot:rand(0,6.28), vr:rand(-8,8)});
+  }
+}
+function pop(x, y, str, col='#fff2a8'){ texts.push({x, y, str, life:0, max:1.1, col}); }
+function say(str){ bannerQ.push(str); }
+
+/* ================================================================ GAME === */
+function startGame(){
+  resetWorld();
+  state = 'play';
+  say('Climb to the treetop!');
+  Snd.jump();
+}
+function setPaused(p){
+  if (p && state === 'play'){ state = 'paused'; Snd.jetStop(); Snd.suspend(); }
+  else if (!p && state === 'paused'){ state = 'play'; Snd.resume(); if (P.jet > 0) Snd.jetStart(); }
+}
+
+function land(p){
+  P.land = .16;
+  const px = P.x, py = p.y;
+  if (p.type === 'ice'){
+    p.broken = true; p.fall = {vy:0, rot:0, vr:rand(-2.5,2.5)};
+    Snd.ice();
+    burst(px, py, 14, {cols:['#d9f2ff','#ffffff','#9fd4ff','#8b5a2b'], s0:40, s1:220, g:700, shape:'dot'});
+    return;
+  }
+  if (p.type === 'cane'){ P.vy = -CANE_V; Snd.cane(); burst(px, py, 12, {cols:['#ff4d4d','#ffffff'], up:-80, g:600}); }
+  else { P.vy = -JUMP; Snd.jump(); burst(px, py, 5, {cols:['#ffffff','#cfe8ff'], s0:20, s1:90, up:-30, g:300, z0:2, z1:3.5}); }
+}
+
+function hurt(from){
+  lives--; Snd.hurt(); shake = .35; flash = .25;
+  burst(P.x, P.y, 14, {cols:['#ffd24a','#ff6b6b','#ffffff'], shape:'star', s0:80, s1:260, g:500, z0:4, z1:8});
+  if (lives <= 0){ die('hit'); return; }
+  P.hurt = .95; P.inv = 3;
+  P.vy = Math.max(P.vy, 140);
+  P.vx += (P.x < from.x ? -1 : 1) * 260;
+}
+function die(reason){
+  if (P.dead) return;
+  P.dead = true; P.deadT = 0; overReason = reason; P.jet = 0; Snd.jetStop();
+  if (reason === 'fall'){ Snd.fall(); } else { P.vy = -520; P.hurt = 9; }
+  overT = 0;
+}
+function endRun(){
+  state = 'over';
+  score = meters() + starsGot*STAR_PTS;
+  if (score > best){ best = score; newBest = true; store.set('best', String(best)); }
+  Snd.over();
+}
+function winGame(){
+  state = 'win'; winT = 0; flash = 1;
+  Snd.jetStop(); Snd.win();
+  score = TOTAL_M + starsGot*STAR_PTS + WIN_BONUS + lives*100;
+  if (score > best){ best = score; newBest = true; store.set('best', String(best)); }
+  for (let i=0;i<120;i++) parts.push({x:rand(0,W), y:rand(-200,-10), vx:rand(-40,40), vy:rand(60,180), life:0, max:rand(3,6),
+    size:rand(4,8), col:pick(['#ff4d4d','#ffd24a','#4dd964','#5ac8fa','#ffffff','#ff8ad8']), g:60, shape:'conf', rot:rand(0,6.28), vr:rand(-9,9), screen:true});
+}
+
+function update(dt){
+  // ---------- horizontal control
+  if (!P.dead){
+    if (input.mode === 'keys'){
+      const dir = (input.right?1:0) - (input.left?1:0);
+      P.vx += clamp(dir*MAXV - P.vx, -3600*dt, 3600*dt);
+    } else {
+      const tv = clamp((input.tx - P.x) * 9, -MAXV, MAXV);
+      P.vx += clamp(tv - P.vx, -7000*dt, 7000*dt);
+    }
+    if (Math.abs(P.vx) > 25) P.face = P.vx > 0 ? 1 : -1;
+  } else P.vx *= (1 - Math.min(1, 2*dt));
+  P.x += P.vx * dt;
+  if (P.x < -22) P.x = W + 22; else if (P.x > W + 22) P.x = -22;
+
+  // ---------- vertical
+  const prevFeet = P.y + FEET;
+  if (P.jet > 0){
+    P.jet -= dt;
+    P.vy += (-JET_V - P.vy) * Math.min(1, dt*6);
+    if (P.jet <= 0){ Snd.jetStop(); P.inv = Math.max(P.inv, .8); }
+    if (Math.random() < .9) parts.push({x:P.x + rand(-6,6), y:P.y + 40, vx:rand(-30,30), vy:rand(60,160), life:0, max:rand(.35,.7),
+      size:rand(4,9), col:pick(['#ffffff','#cfe8ff','#ffd27a']), g:0, shape:'puff', rot:0, vr:0});
+  } else P.vy += GRAV * dt;
+  P.y += P.vy * dt;
+  P.land = Math.max(0, P.land - dt);
+  P.hurt = P.dead ? P.hurt : Math.max(0, P.hurt - dt);
+  P.inv  = Math.max(0, P.inv - dt);
+  P.rot  = lerp(P.rot, clamp(P.vx / MAXV, -1, 1) * .16, Math.min(1, dt*12));
+
+  // ---------- platforms
+  for (const p of plats){
+    if (p.type === 'move'){
+      p.x += p.vx * dt;
+      if (p.x < 52){ p.x = 52; p.vx = Math.abs(p.vx); } else if (p.x > W-52){ p.x = W-52; p.vx = -Math.abs(p.vx); }
+    } else if (p.type === 'ball'){ p.y = p.by + Math.sin(t*2 + p.ph) * 7; }
+    if (p.broken && p.fall){ p.fall.vy += 1500*dt; p.y += p.fall.vy*dt; p.fall.rot += p.fall.vr*dt; }
+  }
+  for (const it of items){
+    if (it.k === 'spring' && it.ext > 0) it.ext = Math.max(0, it.ext - dt*3.2);
+  }
+
+  // ---------- landing / spring / pickups
+  if (!P.dead && P.vy > 0 && P.jet <= 0){
+    const feet = P.y + FEET;
+    let done = false;
+    for (const it of items){
+      if (it.k !== 'spring' || it.dead) continue;
+      const sx = it.plat.x + it.ox, top = it.plat.y - 38;
+      if (prevFeet <= top + 6 && feet >= top && Math.abs(P.x - sx) < 24){
+        P.vy = -SPRING_V; it.ext = 1; P.land = .2; Snd.spring();
+        burst(sx, it.plat.y - 36, 10, {cols:['#ffd24a','#ffffff'], up:-60, g:500});
+        done = true; break;
+      }
+    }
+    if (!done){
+      for (const p of plats){
+        if (p.broken) continue;
+        if (prevFeet <= p.y + 6 && feet >= p.y && Math.abs(P.x - p.x) < p.w/2 + 12){ land(p); break; }
+      }
+    }
+  }
+  if (!P.dead){
+    for (const it of items){
+      if (it.dead) continue;
+      if (it.k === 'star'){
+        if (Math.hypot(P.x - it.x, P.y - it.y) < 30){
+          it.dead = true; starsGot++; Snd.star();
+          burst(it.x, it.y, 12, {cols:['#fff7b0','#ffd24a','#ffffff'], shape:'star', s0:50, s1:170, g:120, z0:3, z1:6});
+          pop(it.x, it.y - 10, '+' + STAR_PTS);
+        }
+      } else if (it.k === 'jet'){
+        const jx = it.plat.x + it.ox, jy = it.plat.y - 36;
+        if (Math.hypot(P.x - jx, P.y - jy) < 34){
+          it.dead = true; P.jet = JET_TIME; P.vy = Math.min(P.vy, -300); Snd.pickup(); Snd.jetStart();
+          burst(jx, jy, 14, {cols:['#ffd24a','#ff7a3d','#ffffff'], s0:60, s1:220, g:0});
+          pop(jx, jy - 20, 'JETPACK!', '#9be7ff');
+        }
+      }
+    }
+  }
+
+  // ---------- enemies
+  for (const e of enemies){
+    e.x = e.x0 + Math.sin(t*e.sp + e.ph) * e.amp;
+    e.y = e.y0 + Math.sin(t*1.7 + e.ph) * (e.k === 'orn' ? 5 : 10);
+    e.rot = Math.sin(t*2.2 + e.ph) * (e.k === 'orn' ? .12 : .2);
+    if (!P.dead && P.inv <= 0 && P.jet <= 0 && Math.hypot(P.x - e.x, P.y - e.y) < 15 + e.r) hurt(e);
+  }
+
+  // ---------- summit star
+  if (summit && !P.dead && Math.hypot(P.x - summit.x, P.y - summit.y) < summit.r + 22){ winGame(); return; }
+
+  // ---------- progress & camera
+  bestY = Math.min(bestY, P.y);
+  const m = meters();
+  for (const k in milestones){ if (m >= +k){ say(milestones[k]); delete milestones[k]; } }
+
+  if (!P.dead){
+    const target = P.y - H*.42;
+    if (target < camY) camY += (target - camY) * Math.min(1, dt*16);
+    camY = Math.max(camY, -GOAL - 420);
+    if (P.y + FEET > camY + H + 70) die('fall');
+  } else {
+    P.deadT += dt;
+    if (P.deadT > 1.5 || (P.y > camY + H + 400)) { if (overT === 0) overT = .0001; }
+  }
+
+  // ---------- generation / cleanup
+  while (!summitBuilt && genY > camY - 320){
+    if (genY < -GOAL + 560) { buildSummit(); break; }
+    spawnRow();
+  }
+  const cut = camY + H + 140;
+  plats = plats.filter(p => p.y < cut || p.type === 'ground' && false);
+  items = items.filter(i => !i.dead && (i.k === 'star' ? i.y < cut : i.plat.y < cut));
+  enemies = enemies.filter(e => e.y0 < cut + 100);
+
+  // ---------- banners
+  if (!banner && bannerQ.length) banner = {s:bannerQ.shift(), t:0};
+  if (banner){ banner.t += dt; if (banner.t > 2.2) banner = null; }
+  shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt*2);
+}
+
+function updateEffects(dt){
+  for (const p of parts){
+    p.life += dt; p.vy += p.g*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.rot += p.vr*dt;
+    if (p.shape === 'conf') p.vx += Math.sin(t*4 + p.rot)*30*dt;
+  }
+  parts = parts.filter(p => p.life < p.max);
+  for (const x of texts){ x.life += dt; x.y -= 38*dt; }
+  texts = texts.filter(x => x.life < x.max);
+  for (const f of flakes){
+    f.y += f.sp*dt; f.x += (f.dr + Math.sin(t*.8 + f.ph)*10)*dt;
+    f.y += (camY - lastCamY) * -.25;       // slight parallax when climbing
+    if (f.y > H+6){ f.y = -6; f.x = rand(0,W); } else if (f.y < -10) f.y = H+6;
+    if (f.x < -6) f.x = W+6; else if (f.x > W+6) f.x = -6;
+  }
+  lastCamY = camY;
+}
+
+/* ============================================================== DRAWING === */
+function spr(name, x, y, o={}){
+  const im = IMG[name]; if (!im) return;
+  const dw = (o.w ?? im.width/2) * (o.sx ?? 1), dh = (o.h ?? im.height/2) * (o.sy ?? 1);
+  ctx.save();
+  ctx.translate(x, y);
+  if (o.rot) ctx.rotate(o.rot);
+  if (o.flip) ctx.scale(-1, 1);
+  if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  ctx.drawImage(im, -dw*(o.ax ?? .5), -dh*(o.ay ?? .5), dw, dh);
+  ctx.restore();
+}
+function text(str, x, y, size, o={}){
+  ctx.save();
+  ctx.font = `800 ${size}px "Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif`;
+  ctx.textAlign = o.align || 'center'; ctx.textBaseline = o.base || 'middle';
+  ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  ctx.lineWidth = o.lw ?? Math.max(3, size*.2);
+  ctx.strokeStyle = o.stroke || '#5a2a0a';
+  ctx.strokeText(str, x, y);
+  ctx.fillStyle = o.fill || '#fff3d0';
+  ctx.fillText(str, x, y);
+  ctx.restore();
+}
+function heart(x, y, s, on){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath();
+  ctx.moveTo(0, 6); ctx.bezierCurveTo(-14,-4,-8,-14,0,-6); ctx.bezierCurveTo(8,-14,14,-4,0,6);
+  ctx.closePath();
+  ctx.fillStyle = on ? '#ff3b4e' : 'rgba(40,20,40,.55)'; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = on ? '#6b0f1a' : 'rgba(255,255,255,.25)'; ctx.stroke();
+  if (on){ ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-5,-6,2.4,1.6,-.6,0,6.28); ctx.fill(); }
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function panel(x, y, w, h){
+  ctx.save();
+  roundRect(x, y, w, h, 28);
+  ctx.fillStyle = 'rgba(20,10,40,.55)'; ctx.fill();
+  roundRect(x+4, y+4, w-8, h-8, 24);
+  const g = ctx.createLinearGradient(0, y, 0, y+h);
+  g.addColorStop(0, '#fff6dc'); g.addColorStop(1, '#f6dca6');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 7; ctx.strokeStyle = '#c47a2c'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.setLineDash([7,6]); ctx.strokeStyle = 'rgba(255,255,255,.9)';
+  roundRect(x+14, y+14, w-28, h-28, 16); ctx.stroke();
+  ctx.restore();
+}
+
+function drawBackground(sx){
+  const k = (CAM0 - camY);                      // how far we have climbed (screen px basis)
+  ctx.fillStyle = '#001a6a'; ctx.fillRect(0, 0, W, H);
+  // sky tile (mirror-seamless)
+  const sky = IMG.bg_sky;
+  if (sky){
+    const th = sky.height/2;
+    let y0 = mod(k*.22, th) - th;
+    for (let y = y0; y < H; y += th) ctx.drawImage(sky, 0, y, W, th + 1);
+  }
+  // moon (very far away)
+  const my = 94 + k*.03;
+  if (IMG.moon && my < H + 80) spr('moon', 316.5, my);
+  // the higher we climb, the deeper the night
+  const d = clamp(-camY / GOAL, 0, 1);
+  if (d > 0){ ctx.fillStyle = `rgba(0,6,45,${d*.38})`; ctx.fillRect(0,0,W,H); }
+  // twinkling stars
+  ctx.fillStyle = '#fff';
+  for (const s of twinkles){
+    const yy = mod(s.y + k*s.par, H);
+    ctx.globalAlpha = (.35 + .65*Math.abs(Math.sin(t*1.3 + s.ph))) * (.5 + d*.5);
+    ctx.fillRect(s.x, yy, s.r, s.r);
+  }
+  ctx.globalAlpha = 1;
+  // snowy ground scenery (scrolls away as you climb)
+  const gTop = (GROUND_BOTTOM - H) - camY;
+  if (gTop < H && IMG.bg_ground) ctx.drawImage(IMG.bg_ground, 0, gTop, W, H);
+}
+
+function drawSnow(){
+  ctx.fillStyle = '#fff';
+  for (const f of flakes){ ctx.globalAlpha = .45 + .4*Math.sin(t + f.ph); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+
+function drawTreeTop(){
+  if (!summit || !IMG.tree_top) return;
+  const sx = summit.x, sy = summit.y - camY, pulse = 1 + Math.sin(t*3)*.05;
+  if (sy < -200 || sy > H + 400) return;
+  // soft glow behind the big star
+  const gr = ctx.createRadialGradient(sx, sy, 10, sx, sy, 140);
+  gr.addColorStop(0, `rgba(255,232,140,${.55*pulse})`); gr.addColorStop(1, 'rgba(255,210,80,0)');
+  ctx.fillStyle = gr; ctx.fillRect(sx-150, sy-150, 300, 300);
+  // the tree (star centre sits exactly on the goal point)
+  const im = IMG.tree_top, w = im.width/2, h = im.height/2;
+  ctx.drawImage(im, sx - 180.6, sy - 80.1, w, h);
+  if (state !== 'win') text('TREETOP!', sx, sy - 100, 20, {alpha:.9});
+}
+
+function drawPlatform(p){
+  if (p.type === 'ground') return;
+  const im = IMG[p.img]; if (!im) return;
+  const sy = p.y - camY;
+  if (sy < -60 || sy > H + 80) return;
+  if (p.broken && p.fall){
+    spr('branch_broken', p.x, sy, {rot:p.fall.rot, alpha:clamp(1 - p.fall.vy/900, 0, 1)});
+    return;
+  }
+  const w = im.width/2, h = im.height/2;
+  if (p.type === 'ball'){ spr('ball', p.x, sy - 8, {ay:0}); return; }
+  if (p.type === 'cane'){ spr('cane', p.x, sy, {ay:.42}); return; }
+  spr(p.img, p.x, sy, {ay:.45});
+}
+
+function drawItems(){
+  for (const it of items){
+    if (it.k === 'star'){
+      const sy = it.y - camY; if (sy < -40 || sy > H+40) continue;
+      const b = Math.sin(t*3 + it.ph);
+      const s = 1 + .08*b;
+      { const gy = sy + b*3, gg = ctx.createRadialGradient(it.x, gy, 2, it.x, gy, 26);
+        gg.addColorStop(0, `rgba(255,236,140,${.5 + .15*b})`); gg.addColorStop(1, 'rgba(255,220,100,0)');
+        ctx.fillStyle = gg; ctx.fillRect(it.x-26, gy-26, 52, 52); }
+      spr('star', it.x, sy + b*3, {sx:s, sy:s, rot:Math.sin(t*2 + it.ph)*.18});
+    } else if (it.k === 'spring'){
+      const px = it.plat.x + it.ox, py = it.plat.y - camY; if (py < -60 || py > H+60) continue;
+      const e = it.ext; const stretch = 1 + e*.28;
+      spr('spring', px, py + 4, {ay:1, sy:stretch});
+    } else if (it.k === 'jet'){
+      const px = it.plat.x + it.ox, py = it.plat.y - camY - 36 + Math.sin(t*3+it.ph)*4; if (py < -60 || py > H+60) continue;
+      const gr = ctx.createRadialGradient(px, py, 2, px, py, 34);
+      gr.addColorStop(0, 'rgba(150,230,255,.55)'); gr.addColorStop(1, 'rgba(150,230,255,0)');
+      ctx.fillStyle = gr; ctx.fillRect(px-36, py-36, 72, 72);
+      spr('jetpack', px, py, {sx:.8, sy:.8});
+    }
+  }
+}
+
+function drawEnemies(){
+  for (const e of enemies){
+    const sy = e.y - camY; if (sy < -60 || sy > H + 60) continue;
+    const pulse = .22 + .1*Math.sin(t*5 + e.ph);
+    const gr = ctx.createRadialGradient(e.x, sy, 4, e.x, sy, 42);
+    gr.addColorStop(0, `rgba(255,50,70,${pulse})`); gr.addColorStop(1, 'rgba(255,50,70,0)');
+    ctx.fillStyle = gr; ctx.fillRect(e.x-44, sy-44, 88, 88);
+    spr(e.img, e.x, sy, {rot:e.rot, sx:e.k==='orn'?1:.92, sy:e.k==='orn'?1:.92});
+  }
+}
+
+function drawElf(x, y, o={}){
+  // x,y = body centre. Anchors the sprite at the feet.
+  let name = 'elf_up';
+  if (o.hurt) name = 'elf_hurt'; else if (o.land) name = 'elf_land';
+  const im = IMG[name]; if (!im) return;
+  const w = im.width/2, h = im.height/2;
+  let blink = 1;
+  if (o.inv > 0 && !o.hurt) blink = (Math.floor(t*14) % 2) ? .35 : 1;
+  ctx.save();
+  ctx.translate(x, y + FEET - h/2);
+  ctx.rotate(o.rot || 0);
+  if (o.face < 0) ctx.scale(-1, 1);
+  ctx.globalAlpha = blink;
+  ctx.drawImage(im, -w/2, -h/2, w, h);
+  ctx.restore();
+}
+
+function drawPlayer(){
+  const sy = P.y - camY;
+  if (P.jet > 0){
+    const flick = 1 + Math.sin(t*50)*.06;
+    spr('jetpack', P.x - P.face*2, sy + 18, {sx:1.05*flick, sy:1.1*flick, ay:.5});
+  }
+  if (P.dead){
+    ctx.save(); ctx.translate(P.x, sy); ctx.rotate(P.deadT*6); ctx.translate(-P.x, -sy);
+    drawElf(P.x, sy, {hurt:true, face:P.face});
+    ctx.restore();
+    return;
+  }
+  drawElf(P.x, sy, {hurt:P.hurt>0, land:P.land>0 && P.vy<0, inv:P.inv, rot:P.rot + (P.hurt>0 ? Math.sin(t*30)*.1 : 0), face:P.face});
+}
+
+function drawParticles(){
+  for (const p of parts){
+    const k = 1 - p.life/p.max;
+    const sx = p.screen ? p.x : p.x, sy = p.screen ? p.y : p.y - camY;
+    ctx.save(); ctx.globalAlpha = clamp(k*1.4, 0, 1); ctx.translate(sx, sy); ctx.rotate(p.rot);
+    ctx.fillStyle = p.col;
+    if (p.shape === 'star'){
+      ctx.beginPath();
+      for (let i=0;i<10;i++){ const r = (i%2? p.size*.45 : p.size); const a = i*Math.PI/5 - Math.PI/2; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+      ctx.closePath(); ctx.fill();
+    } else if (p.shape === 'conf'){ ctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2); }
+    else if (p.shape === 'puff'){ ctx.globalAlpha = clamp(k*.7,0,1); ctx.beginPath(); ctx.arc(0,0,p.size*(1.6-k*.6),0,6.28); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0,0,p.size*(.4+k*.6),0,6.28); ctx.fill(); }
+    ctx.restore();
+  }
+  for (const x of texts){
+    text(x.str, x.x, x.y - camY, 18, {fill:x.col, alpha:clamp(1 - x.life/x.max, 0, 1)});
+  }
+}
+
+function drawHUD(){
+  // stars
+  spr('hud_star', 26, 30, {w:30, h:32});
+  text(String(starsGot), 48, 31, 22, {align:'left'});
+  // score
+  const sc = meters() + starsGot*STAR_PTS;
+  text(fmt(sc), W/2, 28, 30);
+  text(meters() + ' m', W/2, 56, 15, {fill:'#bfe3ff', stroke:'#0a2a66', lw:3.5});
+  // hearts
+  for (let i=0;i<LIVES;i++) heart(24 + i*28, 66, 1.05, i < lives);
+  // progress to the top
+  const bx = W - 12, y0 = 120, y1 = 720, f = clamp(-P.y / GOAL, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = .85; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(10,20,70,.7)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(bx,y0); ctx.lineTo(bx,y1); ctx.stroke();
+  ctx.strokeStyle = '#2f9a55'; ctx.lineWidth = 4;     ctx.beginPath(); ctx.moveTo(bx,y1); ctx.lineTo(bx, y1 - (y1-y0)*f); ctx.stroke();
+  ctx.restore();
+  spr('star', bx, y0 - 12, {w:18, h:22});
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c47a2c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, y1 - (y1-y0)*f, 5, 0, 6.28); ctx.fill(); ctx.stroke();
+  // jetpack timer
+  if (P.jet > 0){
+    ctx.fillStyle = 'rgba(10,20,70,.6)'; roundRect(W/2-60, 78, 120, 10, 5); ctx.fill();
+    ctx.fillStyle = '#7fd8ff'; roundRect(W/2-60, 78, 120*(P.jet/JET_TIME), 10, 5); ctx.fill();
+  }
+  drawIconButtons();
+  // banner
+  if (banner){
+    const a = banner.t < .3 ? banner.t/.3 : banner.t > 1.8 ? clamp((2.2-banner.t)/.4,0,1) : 1;
+    text(banner.s, W/2, 128 - (1-a)*10, 26, {alpha:a});
+  }
+}
+function drawIconButtons(){
+  // mute
+  ctx.save(); ctx.translate(BTN_MUTE.x, BTN_MUTE.y);
+  ctx.fillStyle = 'rgba(20,10,50,.5)'; ctx.beginPath(); ctx.arc(0,0,17,0,6.28); ctx.fill();
+  ctx.strokeStyle = '#fff3d0'; ctx.fillStyle = '#fff3d0'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-8,-3); ctx.lineTo(-4,-3); ctx.lineTo(1,-8); ctx.lineTo(1,8); ctx.lineTo(-4,3); ctx.lineTo(-8,3); ctx.closePath(); ctx.fill();
+  if (!Snd.muted){ ctx.beginPath(); ctx.arc(2,0,5,-.9,.9); ctx.stroke(); ctx.beginPath(); ctx.arc(2,0,9,-.9,.9); ctx.stroke(); }
+  else { ctx.strokeStyle = '#ff6b6b'; ctx.beginPath(); ctx.moveTo(5,-5); ctx.lineTo(13,5); ctx.moveTo(13,-5); ctx.lineTo(5,5); ctx.stroke(); }
+  ctx.restore();
+  if (state === 'play' || state === 'paused'){
+    ctx.save(); ctx.translate(BTN_PAUSE.x, BTN_PAUSE.y);
+    ctx.fillStyle = 'rgba(20,10,50,.5)'; ctx.beginPath(); ctx.arc(0,0,17,0,6.28); ctx.fill();
+    ctx.fillStyle = '#fff3d0'; roundRect(-7,-8,5,16,2); ctx.fill(); roundRect(2,-8,5,16,2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawWorld(){
+  drawBackground();
+  drawSnow();
+  drawTreeTop();
+  for (const p of plats) drawPlatform(p);
+  drawItems();
+  drawEnemies();
+  drawPlayer();
+  drawParticles();
+}
+
+/* ------------------------------------------------------------- screens */
+function drawTitle(dt){
+  drawBackground();
+  drawSnow();
+  // little hopping elf on the snow
+  const hop = Math.abs(Math.sin(t*3.2));
+  const ey = -20 - hop*70;
+  drawElf(52, ey - camY, {land: hop < .15, face:1, rot:Math.sin(t*3.2)*.1});
+  drawElf(348, -20 - Math.abs(Math.sin(t*3.2 + 1.6))*55 - camY, {face:-1, rot:-Math.sin(t*3.2)*.1});
+  // logo
+  const lw = 350, lh = lw * IMG.logo.height / IMG.logo.width;
+  spr('logo', W/2, 70 + lh/2 + Math.sin(t*1.6)*5, {w:lw, h:lh, rot:Math.sin(t*.9)*.012});
+  // buttons
+  const pulse = 1 + Math.sin(t*4)*.035;
+  spr('btn_play', BTN_PLAY.x, BTN_PLAY.y, {sx:pulse, sy:pulse});
+  text(best > 0 ? 'Best score: ' + fmt(best) : 'Reach the treetop!', W/2, 566, 22, {fill:'#fff3d0'});
+  text('Move the mouse, drag, or use  ←  →  keys', W/2, 640, 15, {fill:'#d5ecff', stroke:'#0a2a66', lw:3.5});
+  text('Grab stars  •  Dodge the evil gifts', W/2, 662, 15, {fill:'#d5ecff', stroke:'#0a2a66', lw:3.5});
+  drawIconButtons();
+}
+
+function drawOver(){
+  drawWorld();
+  ctx.fillStyle = 'rgba(0,6,40,.55)'; ctx.fillRect(0, 0, W, H);
+  const a = clamp(overT/.35, 0, 1), oy = (1-a)*40;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, oy);
+  panel(40, 150, 320, 440);
+  text(overReason === 'fall' ? 'You fell!' : 'Oh no!', W/2, 205, 42);
+  text(overReason === 'fall' ? 'Gravity wins this time...' : 'The evil gifts got the elf!', W/2, 245, 16, {fill:'#6a3b12', stroke:'rgba(255,255,255,.0)', lw:0});
+  statsBlock(285);
+  ctx.restore();
+  if (panelReady()){ const s = 1 + Math.sin(t*4)*.03; spr('btn_restart', BTN_RESTART.x, BTN_RESTART.y, {sx:s, sy:s}); }
+}
+function statsBlock(y){
+  text('SCORE', W/2, y, 15, {fill:'#8a4b13', stroke:'rgba(0,0,0,0)', lw:0});
+  text(fmt(score), W/2, y + 38, 52, {fill:'#ffd24a', stroke:'#7a3a08'});
+  text(`Height ${meters()} m  •  Stars ${starsGot}`, W/2, y + 84, 17, {fill:'#6a3b12', stroke:'rgba(0,0,0,0)', lw:0});
+  if (newBest){ const s = 1 + Math.sin(t*6)*.06; ctx.save(); ctx.translate(W/2, y + 126); ctx.scale(s,s); text('NEW BEST!', 0, 0, 26, {fill:'#ff5a5a', stroke:'#fff'}); ctx.restore(); }
+  else text('Best: ' + fmt(best), W/2, y + 124, 20, {fill:'#6a3b12', stroke:'rgba(0,0,0,0)', lw:0});
+}
+
+function drawWin(){
+  // world first, then crossfade to the big treetop picture
+  drawWorld();
+  const f = clamp((winT - .5)/1.6, 0, 1);
+  if (f > 0 && IMG.bg_summit){ ctx.globalAlpha = f; ctx.drawImage(IMG.bg_summit, 0, 0, W, H); ctx.globalAlpha = 1; }
+  // the happy elf stands on the star
+  const ex = W/2, hop = Math.abs(Math.sin(winT*4))*14;
+  const ewx = lerp(P.x, ex, clamp(winT/.7,0,1));
+  const ewy = lerp(P.y - camY, 296 - hop - FEET + 40, clamp(winT/.7,0,1));
+  drawElf(ewx, ewy, {face:Math.sin(winT*3)>0?1:-1, rot:Math.sin(winT*4)*.12});
+  // confetti
+  for (const p of parts){ if (p.shape !== 'conf') continue; ctx.save(); ctx.globalAlpha = clamp((p.max-p.life)*1.2,0,1); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.fillRect(-p.size/2,-p.size/4,p.size,p.size/2); ctx.restore(); }
+  if (winT > 1.2){
+    const a = clamp((winT-1.2)/.5,0,1) * (1 - clamp((winT-3.8)/.4,0,1));
+    text('YOU DID IT!', W/2, 100, 46, {alpha:a});
+    text('The tree is decorated!', W/2, 146, 21, {alpha:a});
+  }
+  if (winT > 4.2){
+    const a = clamp((winT-4.2)/.4,0,1);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(0,6,40,.55)'; ctx.fillRect(0,0,W,H);
+    panel(40, 170, 320, 410);
+    text('Merry Christmas!', W/2, 222, 32);
+    statsBlock(268);
+    ctx.restore();
+    const s = 1 + Math.sin(t*4)*.03; spr('btn_restart', BTN_RESTART.x, BTN_RESTART.y, {sx:s, sy:s});
+  }
+  if (flash > 0){ ctx.fillStyle = `rgba(255,255,255,${flash*.8})`; ctx.fillRect(0,0,W,H); }
+}
+
+function drawLoading(){
+  ctx.fillStyle = '#00103f'; ctx.fillRect(0,0,W,H);
+  text('Loading...', W/2, H/2, 28);
+}
+
+/* =============================================================== LOOP === */
+let last = 0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(.033, (now - last)/1000 || .016); last = now;
+  const k = scale * dpr;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+
+  if (state === 'loading'){ drawLoading(); return; }
+  if (state !== 'paused') t += dt;
+
+  if (state === 'title'){
+    updateEffects(dt); drawTitle(dt);
+  } else if (state === 'play'){
+    update(dt); updateEffects(dt);
+    if (state === 'play'){
+      if (P.dead && overT > 0) { endRun(); }
+      ctx.save();
+      if (shake > 0) ctx.translate(rand(-1,1)*shake*14, rand(-1,1)*shake*14);
+      drawWorld();
+      ctx.restore();
+      drawHUD();
+      if (flash > 0){ ctx.fillStyle = `rgba(255,60,60,${flash*.45})`; ctx.fillRect(0,0,W,H); }
+    }
+  } else if (state === 'paused'){
+    drawWorld(); drawHUD();
+    ctx.fillStyle = 'rgba(0,6,40,.55)'; ctx.fillRect(0,0,W,H);
+    text('Paused', W/2, 340, 52);
+    text('Tap or press P to resume', W/2, 396, 20);
+  } else if (state === 'over'){
+    overT += dt; updateEffects(dt);
+    // keep the dead elf falling a bit so the scene feels alive
+    P.vy += GRAV*dt; P.y += P.vy*dt; P.deadT += dt;
+    drawOver();
+  } else if (state === 'win'){
+    winT += dt; updateEffects(dt);
+    flash = Math.max(0, flash - dt*1.5);
+    drawWin();
+  }
+}
+
+/* ------------------------------------------------------------ bootstrap */
+function loadImages(){
+  return Promise.all(NAMES.map(n => new Promise(res => {
+    const im = new Image();
+    im.onload = () => { IMG[n] = im; res(); };
+    im.onerror = () => { console.warn('missing image', n); res(); };
+    im.src = (window.__INLINE && window.__INLINE[n]) || `img/${n}.webp`;
+  })));
+}
+loadImages().then(() => {
+  resetWorld();
+  P.y = -20; P.vy = 0;
+  state = 'title';
+});
+requestAnimationFrame(frame);
+
+// PWA: offline support (only works over http(s), not file://)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+// tiny read-only hook used by the automated tests
+window.__elf = {
+  get state(){ return state; }, get P(){ return P; }, get plats(){ return plats; }, get items(){ return items; },
+  get enemies(){ return enemies; }, get camY(){ return camY; }, get lives(){ return lives; },
+  get stars(){ return starsGot; }, get score(){ return meters() + starsGot*STAR_PTS; },
+  setTarget(x){ input.mode = 'pointer'; input.tx = x; },
+  start(){ startGame(); },
+  teleport(y){ P.y = y; bestY = Math.min(bestY, y); camY = Math.max(y - H*.42, -GOAL - 420); while(!summitBuilt && genY > camY - 320){ if (genY < -GOAL + 560){ buildSummit(); break; } spawnRow(); } }
+};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Elf Factory: Toy Catcher. Catch gifts and sweets with Santa's sleigh in 60 seconds and beat your high score.">
+<meta name="theme-color" content="#6f9be0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toy Catcher">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Elf Factory Toy Catcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one centered column. A cream HUD card sits above a portrait canvas stage; the start and end screens are cream cards laid over the stage. */
+:root {
+  --navy: #0f1b45;
+  --navy-2: #1a2d6b;
+  --paper: #fff9ee;
+  --cream: #fbf1e1;
+  --ink: #4a2a1a;
+  --muted: #8a6a55;
+  --red: #c43a2f;
+  --red-deep: #8f2a22;
+  --green: #2f6040;
+  --cookie: #b9722f;
+  --line: #d9b48a;
+  --good-bg: #e3efe6;
+  --bad-bg: #f6dcd8;
+  --font-display: 'Mountains of Christmas', 'Fredoka', Georgia, serif;
+  --font-body: 'Fredoka', system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: #8db1e6 url(img/page_bg.jpg) center / cover no-repeat;
+  color: var(--ink);
+  font: 500 15px/1.4 var(--font-body);
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.game { width: fit-content; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+
+.hud {
+  width: 0; min-width: 100%;
+  display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 4px 8px; align-items: center;
+  background: var(--paper); color: var(--ink);
+  border: 2px dashed var(--line); border-radius: 14px;
+  padding: 8px 12px 10px;
+  box-shadow: 0 4px 12px rgba(91, 59, 42, 0.28);
+}
+.stat { display: flex; flex-direction: column; line-height: 1.05; }
+.stat.right { align-items: flex-end; }
+.stat.time { align-items: center; }
+.lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.val { font: 700 24px/1.1 var(--font-body); font-variant-numeric: tabular-nums; }
+.time .val { font-size: 30px; min-width: 2ch; text-align: center; }
+.hud.low .time .val { color: var(--red); }
+.snds { display: flex; gap: 6px; }
+.snd {
+  width: 44px; padding: 4px 0 3px; border-radius: 12px; border: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: var(--green); color: var(--paper); cursor: pointer;
+  font: 600 10px/1 var(--font-body); letter-spacing: 0.03em;
+  box-shadow: 0 3px 0 #1f4129;
+}
+.snd[aria-pressed="false"] { background: #b9a58c; box-shadow: 0 3px 0 #8f7c64; }
+.snd:active { transform: translateY(2px); box-shadow: 0 1px 0 #1f4129; }
+.snd:focus-visible, .play:focus-visible { outline: 3px solid var(--navy-2); outline-offset: 3px; }
+.snd svg { width: 20px; height: 20px; }
+.snd svg[hidden] { display: none; }
+.bar { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: #eadbc4; overflow: hidden; }
+.bar i {
+  display: block; height: 100%; width: 100%;
+  background: repeating-linear-gradient(45deg, var(--red) 0 10px, #fff 10px 20px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud.low .bar { animation: pulse 0.7s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.55; } }
+}
+
+.ctrl { display: flex; justify-content: center; gap: 10px; }
+.ctrl.off { visibility: hidden; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 600 14px/1 var(--font-body); color: var(--ink);
+  background: var(--paper); border: 2px dashed var(--line); border-radius: 999px;
+  padding: 8px 16px; cursor: pointer;
+  box-shadow: 0 3px 0 #c9a77a;
+}
+.pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9a77a; }
+.pill:focus-visible { outline: 3px solid var(--navy-2); outline-offset: 3px; }
+.pill.stop { color: var(--red); }
+.pill svg { width: 16px; height: 16px; }
+.pill svg[hidden] { display: none; }
+.stage { position: relative; }
+#c {
+  display: block;
+  width: max(220px, min(420px, calc(100vw - 32px), calc((100dvh - 186px) * 0.6429)));
+  height: auto;
+  aspect-ratio: 360 / 560;
+  border-radius: 14px;
+  touch-action: none;
+  background: var(--navy-2);
+  box-shadow: 0 6px 18px rgba(74, 42, 26, 0.4);
+}
+
+.overlay {
+  position: absolute; inset: 0; border-radius: 14px;
+  background: rgba(8, 14, 40, 0.62);
+  display: flex; justify-content: center; align-items: safe center;
+  padding: 10px; overflow-y: auto;
+}
+.card {
+  width: 100%; max-width: 340px; margin-block: auto;
+  background: var(--paper); color: var(--ink);
+  border: 2px dashed var(--line); border-radius: 16px;
+  padding: 0 14px 16px; text-align: center; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.card::before {
+  content: ""; display: block; height: 10px; margin: 0 -14px 12px;
+  background: repeating-linear-gradient(45deg, var(--red) 0 12px, #fff 12px 24px);
+}
+.view { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 700; line-height: 1.05; text-wrap: balance; }
+h1 { font-size: clamp(36px, 11vw, 46px); color: var(--red); }
+h1 span { display: block; color: var(--green); font-size: 0.7em; }
+h2 { font-size: 38px; color: var(--red); }
+.lead { margin: 0; font-size: 14px; max-width: 30ch; }
+.grp { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.grp h3 { font-size: 21px; }
+.grp.catch h3 { color: var(--green); }
+.grp.avoid h3 { color: var(--red); }
+.chips { display: grid; gap: 6px; }
+.catch .chips { grid-template-columns: repeat(3, 1fr); }
+.avoid .chips { grid-template-columns: repeat(2, 1fr); }
+.chip { border-radius: 12px; padding: 6px 4px 7px; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.catch .chip { background: var(--good-bg); border: 2px solid #b9d3c1; }
+.avoid .chip { background: var(--bad-bg); border: 2px solid #e2b1aa; }
+.chip img { height: 42px; width: auto; max-width: 100%; object-fit: contain; }
+.chip b { font-size: 13px; font-weight: 600; line-height: 1.15; }
+.chip small { font-size: 12px; font-weight: 600; line-height: 1.1; }
+.catch small { color: var(--green); }
+.avoid small { color: var(--red); }
+.hint { margin: 0; font-size: 13px; color: var(--muted); }
+.big { font: 700 64px/1 var(--font-body); color: var(--red); font-variant-numeric: tabular-nums; }
+.note { margin: 0; font-size: 16px; font-weight: 600; color: var(--muted); }
+.note.record { color: var(--green); }
+.play {
+  font: 700 26px/1 var(--font-display);
+  color: #fff; background: var(--red);
+  border: 0; border-radius: 999px; padding: 11px 38px 12px;
+  box-shadow: 0 4px 0 var(--red-deep); cursor: pointer;
+}
+.ghost {
+  font: 600 15px/1 var(--font-body); color: var(--red); background: transparent;
+  border: 2px solid var(--red); border-radius: 999px; padding: 9px 26px; cursor: pointer;
+}
+.ghost:focus-visible { outline: 3px solid var(--navy-2); outline-offset: 3px; }
+.play:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--red-deep); }
+</style>
+</head>
+<body>
+
+<main class="game">
+  <div class="hud" id="hud">
+    <div class="stat"><span class="lbl">Score</span><span class="val" id="score">0</span></div>
+    <div class="stat time"><span class="lbl">Time</span><span class="val" id="time">60</span></div>
+    <div class="stat right"><span class="lbl">Best</span><span class="val" id="best">0</span></div>
+    <div class="snds">
+      <button class="snd" id="musicBtn" type="button" aria-pressed="true" aria-label="Music on">
+        <svg id="musicOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></svg>
+        <svg id="musicOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/><path d="M3 3l18 18"/></svg>
+        <span>Music</span>
+      </button>
+      <button class="snd" id="sfxBtn" type="button" aria-pressed="true" aria-label="Sound effects on">
+        <svg id="sfxOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+        <svg id="sfxOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+        <span>Sounds</span>
+      </button>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+  <div class="stage">
+    <canvas id="c" width="360" height="560" role="img" aria-label="Game: slide Santa's sleigh to catch presents thrown by the elves"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <div class="view" id="startView">
+          <h1>Elf Factory<span>Toy Catcher</span></h1>
+          <p class="lead">The elves are tossing out presents! Slide the sleigh to catch the good stuff before time runs out.</p>
+          <div class="grp catch">
+            <h3>Catch these</h3>
+            <div class="chips">
+              <div class="chip"><img src="img/gift_red.png" alt=""><b>Gifts</b><small>+10 points</small></div>
+              <div class="chip"><img src="img/cane_a.png" alt=""><b>Sweets</b><small>+10 points</small></div>
+              <div class="chip"><img src="img/clock.png" alt=""><b>Clock</b><small>+5 seconds</small></div>
+            </div>
+          </div>
+          <div class="grp avoid">
+            <h3>Avoid these</h3>
+            <div class="chips">
+              <div class="chip"><img src="img/globe_bad.png" alt=""><b>Broken globe</b><small>&minus;10 points</small></div>
+              <div class="chip"><img src="img/box_bad.png" alt=""><b>Torn box</b><small>&minus;5 seconds</small></div>
+            </div>
+          </div>
+          <p class="hint">Steer with the arrow keys, or drag with your finger.</p>
+        </div>
+        <div class="view" id="pauseView" hidden>
+          <h2>Paused</h2>
+          <p class="lead">Your timer is on hold. Take a breather!</p>
+          <button class="play" id="resumeBtn" type="button">Resume</button>
+          <button class="ghost" id="quitBtn" type="button">End game</button>
+        </div>
+        <div class="view" id="overView" hidden>
+          <h2 id="overTitle">Time's up!</h2>
+          <div class="big" id="finalScore">0</div>
+          <p class="note" id="finalNote"></p>
+        </div>
+        <div class="view" id="playView" style="margin-top:12px"><button class="play" id="playBtn" type="button">Play</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="ctrl off" id="ctrl">
+    <button class="pill" id="pauseBtn" type="button">
+      <svg id="icPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+      <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 4.5v15l12-7.5z"/></svg>
+      <span id="pauseTxt">Pause</span>
+    </button>
+    <button class="pill stop" id="endBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+      End game
+    </button>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const A = p => (window.__ASSETS && window.__ASSETS[p]) || p;   /* a downloaded copy carries its files inside the page */
+
+  const W = 360, H = 560, ROUND = 60, SPEED = 420;
+  const SL_W = 108, SL_H = 88, SL_Y = H - 4 - SL_H;   /* sleigh */
+  const WIN_X = [68, 142, 218, 293], SILL = 114, ELF_H = 58, SPAWN_Y = 98;   /* elf windows */
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  const clampX = x => Math.max(SL_W / 2, Math.min(W - SL_W / 2, x));
+  const DISPLAY = '700 {s}px "Mountains of Christmas", Fredoka, Georgia, serif';
+
+  /* ---------- Images ---------- */
+  const FILES = ['background.jpg', 'sleigh.png', 'elf_red.png', 'elf_blue.png', 'elf_purple.png', 'elf_green.png',
+    'gift_red.png', 'gift_green.png', 'gift_red2.png', 'cane_a.png', 'cane_b.png', 'lollipop.png', 'cookie_star.png',
+    'clock.png', 'globe_bad.png', 'box_bad.png'];
+  const imgs = {};
+  FILES.forEach(f => { const im = new Image(); im.src = A('img/' + f); imgs[f.replace(/\.\w+$/, '')] = im; });
+  const ok = k => imgs[k] && imgs[k].complete && imgs[k].naturalWidth > 0;
+  function sprite(c, k, size) {   /* draws centered at the origin, longest side = size */
+    if (!ok(k)) return;
+    const im = imgs[k], s = size / Math.max(im.naturalWidth, im.naturalHeight);
+    c.drawImage(im, -im.naturalWidth * s / 2, -im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s);
+  }
+
+  /* ---------- Things that fall ---------- */
+  const KINDS = {
+    gift:  { sprites: ['gift_red', 'gift_green', 'gift_red2'], size: 46, score: 10, good: true, weight: 30 },
+    sweet: { sprites: ['cane_a', 'cane_b', 'lollipop', 'cookie_star'], size: 44, score: 10, good: true, weight: 26 },
+    clock: { sprites: ['clock'], size: 44, time: 5, good: true, weight: 9 },
+    globe: { sprites: ['globe_bad'], size: 46, score: -10, good: false, weight: 17 },
+    box:   { sprites: ['box_bad'], size: 48, time: -5, good: false, weight: 14 }
+  };
+  const KEYS = Object.keys(KINDS);
+  const TOTAL_W = KEYS.reduce((s, k) => s + KINDS[k].weight, 0);
+  function pickKind() {
+    let r = Math.random() * TOTAL_W;
+    for (const k of KEYS) { if ((r -= KINDS[k].weight) < 0) return k; }
+    return 'gift';
+  }
+
+  /* ---------- Sound ---------- */
+  const Snd = (() => {
+    let ac = null, master, music, musicSw, sfx, musicOn = true, sfxOn = true, want = null, held = false, wired = false;
+    try {
+      musicOn = localStorage.getItem('elf-factory-music') !== 'off';
+      sfxOn = localStorage.getItem('elf-factory-sfx') !== 'off';
+    } catch (e) { /* no storage */ }
+    const fq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+    /* the soundtrack: one mp3, played through the music volume so it can fade */
+    const song = new Audio(A('img/music.mp3'));
+    song.loop = true; song.preload = 'auto';
+    const playSong = () => { const p = song.play(); if (p && p.catch) p.catch(() => { /* blocked until the next tap */ }); };
+
+    function init() {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        ac = new AC();
+        master = ac.createGain(); master.connect(ac.destination);
+        musicSw = ac.createGain(); musicSw.gain.value = musicOn ? 1 : 0; musicSw.connect(master);
+        music = ac.createGain(); music.gain.value = 0; music.connect(musicSw);
+        sfx = ac.createGain(); sfx.gain.value = sfxOn ? 1 : 0; sfx.connect(master);
+        try { if (/^https?:$/.test(location.protocol) && !/^data:/.test(song.src)) { ac.createMediaElementSource(song).connect(music); wired = true; } } catch (e) { wired = false; }
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return true;
+    }
+    function partial(dest, f, t, dur, vol, type) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function note(dest, m, dur, vol) {
+      const t = ac.currentTime;
+      [[1, 1], [2, 0.38], [3, 0.14], [4, 0.05]].forEach(([mul, v]) => partial(dest, fq(m) * mul, t, Math.max(0.5, dur * 1.1), vol * v));
+    }
+    function tink(dest, v) {
+      const t = ac.currentTime, base = 2200 + Math.random() * 1600;
+      [1, 1.51, 2.02].forEach((mul, k) => partial(dest, base * mul, t, 0.32, v / (k + 1.5)));
+    }
+    function mvol(v, tc, from) {   /* music volume: through the gain when wired, else on the file itself */
+      if (wired) {
+        const t = ac.currentTime;
+        music.gain.cancelScheduledValues(t);
+        if (from != null) music.gain.setValueAtTime(from, t);
+        music.gain.setTargetAtTime(v, t, tc || 0.1);
+      } else song.volume = v;
+    }
+    /* 'play' = round running (song from the start, full volume); 'quiet' = end screen (same song, softer) */
+    function setMood(m) {
+      want = m;
+      if (!ac) return;
+      if (m === 'play') {
+        try { song.currentTime = 0; } catch (e) { /* not ready yet */ }
+        mvol(0.6, 0.5, 0.0001);
+      } else if (m === 'quiet') {
+        mvol(0.2, 0.6);
+      }
+      if (musicOn && !held && m) playSong();
+    }
+    function setMusic(v) {
+      musicOn = v;
+      try { localStorage.setItem('elf-factory-music', v ? 'on' : 'off'); } catch (e) { /* no storage */ }
+      if (ac) musicSw.gain.setTargetAtTime(v ? 1 : 0, ac.currentTime, 0.05);
+      if (!v) song.pause();
+      else if (want && !held) playSong();
+    }
+    function setSfx(v) {
+      sfxOn = v;
+      try { localStorage.setItem('elf-factory-sfx', v ? 'on' : 'off'); } catch (e) { /* no storage */ }
+      if (ac) sfx.gain.setTargetAtTime(v ? 1 : 0, ac.currentTime, 0.05);
+    }
+    function hold(v) {   /* pause or resume everything audible */
+      held = v;
+      if (v) { song.pause(); if (ac) ac.suspend(); }
+      else { if (ac) ac.resume(); if (musicOn && want) playSong(); }
+    }
+    const safe = fn => (...a) => { try { if (ac && sfxOn) fn(...a); } catch (e) { /* ignore */ } };
+    const sfxGood = safe(() => note(sfx, [84, 86, 88, 91][Math.floor(Math.random() * 4)], 0.3, 0.07));
+    const sfxClock = safe(() => [72, 76, 79, 84].forEach((m, k) => setTimeout(() => { try { note(sfx, m, 0.3, 0.07); } catch (e) { /* ignore */ } }, k * 70)));
+    const sfxBad = safe(() => {
+      const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.3);
+      f.type = 'lowpass'; f.frequency.value = 700;
+      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      o.connect(f); f.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.4);
+    });
+    const sfxStart = safe(() => { for (let k = 0; k < 7; k++) setTimeout(() => { try { tink(sfx, 0.07); } catch (e) { /* ignore */ } }, k * 55); });
+    const sfxEnd = safe(() => [67, 72, 76, 79].forEach((m, k) => setTimeout(() => { try { note(sfx, m, 0.5, 0.07); } catch (e) { /* ignore */ } }, k * 130)));
+    return { init, setMood, hold, setMusic, setSfx, isMusic: () => musicOn, isSfx: () => sfxOn, sfxGood, sfxClock, sfxBad, sfxStart, sfxEnd };
+  })();
+
+  /* ---------- Sky: night is the artwork, morning is lit on top of it ---------- */
+  const SKY = [
+    { t: 0,    top: [143, 201, 255], bot: [255, 230, 196], a: 0.62 },
+    { t: 0.55, top: [255, 154, 98],  bot: [255, 207, 138], a: 0.40 },
+    { t: 1,    top: [255, 154, 98],  bot: [255, 207, 138], a: 0 }
+  ];
+  const mixc = (p, q, t) => p.map((v, i) => Math.round(v + (q[i] - v) * t));
+  function drawSky(c, s) {
+    if (s >= 0.995) return;
+    const i = s < SKY[1].t ? 0 : 1, a = SKY[i], b = SKY[i + 1];
+    const t = (s - a.t) / (b.t - a.t);
+    const top = mixc(a.top, b.top, t), bot = mixc(a.bot, b.bot, t), alpha = a.a + (b.a - a.a) * t;
+    const g = c.createLinearGradient(0, 130, 0, H);
+    g.addColorStop(0, 'rgb(' + top.join(',') + ')'); g.addColorStop(1, 'rgb(' + bot.join(',') + ')');
+    c.save();
+    c.beginPath(); c.rect(0, 130, W, H - 130); c.clip();
+    c.globalCompositeOperation = 'screen'; c.globalAlpha = alpha;
+    c.fillStyle = g; c.fillRect(0, 130, W, H - 130);
+    c.restore();
+  }
+
+  /* ---------- State ---------- */
+  let best = 0;
+  try { best = parseInt(localStorage.getItem('elf-factory-best'), 10) || 0; } catch (e) { /* no storage */ }
+  const state = { mode: 'ready', score: 0, time: ROUND, elapsed: 0, items: [], pops: [], parts: [], spawn: 0.6,
+    x: W / 2, sky: 1, flash: 0, flashCol: '#ffd45a', shake: 0, lockUntil: 0, track: 'jingle' };
+  const ELF_SPRITES = ['elf_red', 'elf_blue', 'elf_purple', 'elf_green'];
+  const elves = WIN_X.map((x, i) => ({ x, sprite: ELF_SPRITES[i], ph: i * 1.7, throw: 0 }));
+  const flakes = Array.from({ length: 36 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1, 2.4), v: rand(14, 36), p: rand(0, 6) }));
+  const keys = { l: false, r: false };
+
+  const hud = $('hud'), elScore = $('score'), elTime = $('time'), elBest = $('best'), elBar = $('bar'), overlay = $('overlay');
+  const shown = {};
+  function setText(el, key, v) { if (shown[key] !== v) { shown[key] = v; el.textContent = v; } }
+  function updateHud() {
+    setText(elScore, 's', state.score);
+    setText(elTime, 't', Math.max(0, Math.ceil(state.time)));
+    setText(elBest, 'b', Math.max(best, state.mode === 'play' ? state.score : 0));
+    elBar.style.width = (clamp01(state.time / ROUND) * 100) + '%';
+    hud.classList.toggle('low', state.mode === 'play' && state.time <= 10);
+  }
+
+  function showOverlay(view) {
+    $('startView').hidden = view !== 'start';
+    $('pauseView').hidden = view !== 'pause';
+    $('overView').hidden = view !== 'over';
+    $('playView').hidden = view === 'pause';
+    overlay.hidden = false;
+  }
+  function updateControls() {
+    const m = state.mode, paused = m === 'paused';
+    $('ctrl').classList.toggle('off', m !== 'play' && !paused);
+    $('pauseTxt').textContent = paused ? 'Resume' : 'Pause';
+    $('icPause').hidden = paused; $('icPlay').hidden = !paused;
+  }
+  function pause() {
+    if (state.mode !== 'play') return;
+    state.mode = 'paused';
+    keys.l = keys.r = false; dragging = false;
+    Snd.hold(true);
+    showOverlay('pause');
+    updateControls();
+    $('resumeBtn').focus({ preventScroll: true });
+  }
+  function resume() {
+    if (state.mode !== 'paused') return;
+    state.mode = 'play';
+    overlay.hidden = true;
+    Snd.hold(false);
+    updateControls();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  function quit() {
+    if (state.mode === 'play' || state.mode === 'paused') end(true);
+  }
+
+  function start() {
+    if (state.mode === 'play' || state.mode === 'paused' || performance.now() < state.lockUntil) return;
+    Snd.init();
+    Object.assign(state, { mode: 'play', score: 0, time: ROUND, elapsed: 0, items: [], pops: [], parts: [], spawn: 0.5, x: W / 2, flash: 0, shake: 0, track: 'jingle' });
+    overlay.hidden = true;
+    updateControls();
+    Snd.setMood('play');
+    Snd.sfxStart();
+    updateHud();
+  }
+
+  function end(early) {
+    Snd.hold(false);
+    state.mode = 'over';
+    state.time = 0;
+    state.lockUntil = performance.now() + 700;
+    const record = state.score > best;
+    if (record) {
+      best = state.score;
+      try { localStorage.setItem('elf-factory-best', String(best)); } catch (e) { /* no storage */ }
+    }
+    $('finalScore').textContent = state.score;
+    const note = $('finalNote');
+    note.textContent = record ? 'New best score!' : 'Best: ' + best;
+    note.classList.toggle('record', record);
+    $('overTitle').textContent = early ? 'Game ended' : "Time's up!";
+    $('playBtn').textContent = 'Play again';
+    showOverlay('over');
+    updateControls();
+    $('playBtn').focus({ preventScroll: true });
+    Snd.setMood('quiet');
+    Snd.sfxEnd();
+    updateHud();
+  }
+
+  function spawnItem() {
+    const e = elves[Math.floor(Math.random() * elves.length)];
+    const kind = pickKind(), K = KINDS[kind];
+    e.throw = 0.3;
+    state.items.push({
+      kind, good: K.good, sprite: K.sprites[Math.floor(Math.random() * K.sprites.length)], size: K.size,
+      x: e.x + rand(-8, 8), y: SPAWN_Y, age: 0, ph: rand(0, 6),
+      vy: 140 + state.elapsed * 2.2 + rand(0, 50), rot: rand(-0.3, 0.3), vr: rand(-1.6, 1.6)
+    });
+  }
+
+  function pop(txt, col) { state.pops.push({ x: state.x, y: SL_Y - 6, t: 0.9, txt, col }); }
+  function burst(x, y, good) {
+    for (let k = 0; k < 8; k++) {
+      const a = rand(-Math.PI * 0.95, -Math.PI * 0.05), v = rand(40, 110);
+      state.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.4, 0.7), max: 0.7, good, r: rand(2, 4.5) });
+    }
+  }
+
+  function collect(it) {
+    const K = KINDS[it.kind];
+    if (K.score) {
+      state.score = Math.max(0, state.score + K.score);
+      pop((K.score > 0 ? '+' : '−') + Math.abs(K.score), K.good ? '#ffd45a' : '#ff8a80');
+    }
+    if (K.time) {
+      state.time += K.time;
+      pop((K.time > 0 ? '+' : '−') + Math.abs(K.time) + 's', K.good ? '#9be8b0' : '#ff8a80');
+    }
+    if (K.good) { state.flashCol = '#ffd45a'; it.kind === 'clock' ? Snd.sfxClock() : Snd.sfxGood(); }
+    else { state.flashCol = '#ff6a5e'; state.shake = 0.3; Snd.sfxBad(); }
+    state.flash = 0.25;
+    burst(it.x, SL_Y + 14, K.good);
+  }
+
+  function update(dt) {
+    if (state.mode === 'paused') return;
+    for (const f of flakes) { f.y += f.v * dt; f.p += dt; if (f.y > H) { f.y = -4; f.x = rand(0, W); } }
+    for (const e of elves) { e.ph += dt * 2.4; if (e.throw > 0) e.throw -= dt; }
+    if (state.flash > 0) state.flash -= dt;
+    if (state.shake > 0) state.shake -= dt;
+    for (const p of state.pops) { p.t -= dt; p.y -= 38 * dt; }
+    state.pops = state.pops.filter(p => p.t > 0);
+    for (const p of state.parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.good ? 160 : -10) * dt; }
+    state.parts = state.parts.filter(p => p.life > 0);
+
+    const skyTarget = state.mode === 'play' ? clamp01(1 - state.time / ROUND) : 1;
+    state.sky += (skyTarget - state.sky) * (1 - Math.exp(-dt * 1.6));
+
+    if (state.mode === 'play') {
+      state.elapsed += dt;
+      state.time -= dt;
+      const dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+      if (dir) state.x = clampX(state.x + dir * SPEED * dt);
+
+      state.spawn -= dt;
+      if (state.spawn <= 0) { spawnItem(); state.spawn = rand(0.45, 0.85) * Math.max(0.55, 1 - state.elapsed / 110); }
+
+      const keep = [];
+      for (const it of state.items) {
+        it.age += dt; it.y += it.vy * dt; it.rot += it.vr * dt;
+        const half = it.size / 2;
+        const hit = it.y + half >= SL_Y + 18 && it.y - half <= SL_Y + SL_H * 0.6 && Math.abs(it.x - state.x) < SL_W * 0.40 + half * 0.35;
+        if (hit) collect(it);
+        else if (it.y - half < H) keep.push(it);
+      }
+      state.items = keep;
+      if (state.time <= 0) end();
+    }
+    updateHud();
+  }
+
+  /* ---------- Drawing ---------- */
+  function star(c, x, y, r) {
+    c.beginPath();
+    c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r);
+    c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
+  }
+
+  function draw(t) {
+    const c = ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ok('background')) c.drawImage(imgs.background, 0, 0, W, H);
+    else { c.fillStyle = '#14275f'; c.fillRect(0, 0, W, H); }
+    drawSky(c, state.sky);
+
+    for (const e of elves) {
+      if (!ok(e.sprite)) continue;
+      const im = imgs[e.sprite], k = e.throw > 0 ? Math.sin(e.throw / 0.3 * Math.PI) : 0;
+      const h = ELF_H * (1 + 0.06 * k), w = h * im.naturalWidth / im.naturalHeight;
+      c.drawImage(im, e.x - w / 2, SILL + Math.sin(e.ph) * 1.2 - k * 5 - h, w, h);
+    }
+
+    for (const it of state.items) {
+      const pop = Math.min(1, 0.55 + it.age * 3);
+      c.save(); c.translate(it.x, it.y);
+      if (!it.good) {   /* broken things pulse with a faint red warning glow */
+        const r = it.size * 0.9, a = 0.32 + 0.14 * Math.sin(t * 7 + it.ph);
+        const g = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r);
+        g.addColorStop(0, 'rgba(255,60,50,' + a + ')'); g.addColorStop(1, 'rgba(255,60,50,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+      }
+      c.rotate(it.rot); c.scale(pop, pop);
+      sprite(c, it.sprite, it.size);
+      c.restore();
+      if (it.good) {   /* good things twinkle */
+        const s = 0.5 + 0.5 * Math.sin(t * 6 + it.ph);
+        c.fillStyle = 'rgba(255,248,200,' + (0.55 + 0.4 * s) + ')';
+        star(c, it.x + it.size * 0.4, it.y - it.size * 0.4, 2.5 + 3 * s);
+      }
+    }
+
+    /* sleigh */
+    if (ok('sleigh')) {
+      const f = state.flash > 0, bump = f ? 0.08 * Math.sin(state.flash / 0.25 * Math.PI) : 0;
+      const jx = state.shake > 0 ? Math.sin(t * 90) * 3 : 0;
+      c.save();
+      c.translate(state.x + jx, H - 4);
+      c.scale(1, 1 + bump);
+      if (f) { c.shadowColor = state.flashCol; c.shadowBlur = 18; }
+      c.drawImage(imgs.sleigh, -SL_W / 2, -SL_H, SL_W, SL_H);
+      c.restore();
+    }
+
+    for (const p of state.parts) {
+      const a = Math.max(0, p.life / p.max);
+      if (p.good) { c.fillStyle = 'rgba(255,230,140,' + a + ')'; star(c, p.x, p.y, p.r + 1.5); }
+      else { c.fillStyle = 'rgba(235,245,255,' + (a * 0.9) + ')'; c.beginPath(); c.moveTo(p.x, p.y - p.r * 1.6); c.lineTo(p.x + p.r, p.y + p.r); c.lineTo(p.x - p.r * 1.2, p.y + p.r * 0.6); c.closePath(); c.fill(); }
+    }
+
+    c.fillStyle = 'rgba(255,255,255,0.8)';
+    for (const fl of flakes) { c.beginPath(); c.arc(fl.x + Math.sin(fl.p) * 6, fl.y, fl.r, 0, Math.PI * 2); c.fill(); }
+
+    c.font = DISPLAY.replace('{s}', 24); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    for (const p of state.pops) {
+      c.globalAlpha = Math.min(1, p.t / 0.4);
+      c.strokeStyle = '#0f1b45'; c.lineWidth = 5; c.strokeText(p.txt, p.x, p.y);
+      c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- Controls ---------- */
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.l = true; if (state.mode === 'play') e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.r = true; if (state.mode === 'play') e.preventDefault(); }
+    else if (k === 'p' || k === 'P' || k === 'Escape') { if (state.mode === 'play') pause(); else if (state.mode === 'paused') resume(); }
+    else if ((k === 'Enter' || k === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) {
+      if (state.mode === 'paused') { e.preventDefault(); resume(); }
+      else if (state.mode !== 'play') { e.preventDefault(); start(); }
+    }
+  });
+  addEventListener('keyup', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.l = false;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.r = false;
+  });
+  addEventListener('blur', () => { keys.l = keys.r = false; });
+
+  let dragging = false;
+  const toX = e => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; };
+  cv.addEventListener('pointerdown', e => {
+    if (state.mode !== 'play') return;
+    dragging = true; cv.setPointerCapture(e.pointerId); state.x = clampX(toX(e));
+  });
+  cv.addEventListener('pointermove', e => { if (dragging && state.mode === 'play') state.x = clampX(toX(e)); });
+  const stopDrag = () => { dragging = false; };
+  cv.addEventListener('pointerup', stopDrag);
+  cv.addEventListener('pointercancel', stopDrag);
+
+  $('playBtn').addEventListener('click', start);
+  $('pauseBtn').addEventListener('click', () => { state.mode === 'paused' ? resume() : pause(); });
+  $('resumeBtn').addEventListener('click', resume);
+  $('endBtn').addEventListener('click', quit);
+  $('quitBtn').addEventListener('click', quit);
+  document.addEventListener('visibilitychange', () => {   /* leaving the tab pauses the game */
+    if (document.hidden) { if (state.mode === 'play') pause(); else Snd.hold(true); }
+    else if (state.mode !== 'paused') Snd.hold(false);
+  });
+
+  function paintSound() {
+    [['musicBtn', 'musicOn', 'musicOff', Snd.isMusic(), 'Music'], ['sfxBtn', 'sfxOn', 'sfxOff', Snd.isSfx(), 'Sound effects']].forEach(([b, i1, i2, on, name]) => {
+      $(i1).hidden = !on; $(i2).hidden = on;
+      $(b).setAttribute('aria-pressed', String(on));
+      $(b).setAttribute('aria-label', name + (on ? ' on' : ' off'));
+    });
+  }
+  $('musicBtn').addEventListener('click', () => { Snd.init(); Snd.setMusic(!Snd.isMusic()); paintSound(); });
+  $('sfxBtn').addEventListener('click', () => { Snd.init(); Snd.setSfx(!Snd.isSfx()); paintSound(); });
+  paintSound();
+
+  /* ---------- Loop ---------- */
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>

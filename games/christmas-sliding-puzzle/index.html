@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="description" content="Slide the tiles until the Christmas picture is whole again. 4 pictures, 4 difficulty levels, music and a helper.">
+<meta name="theme-color" content="#22388c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sliding Puzzle">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Christmas Sliding Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#fff6e8;--ink:#3a1d26;--cran:#b3202f;--pine:#1f5d43;--gold:#f2b84b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;overflow-x:hidden}
+body{font-family:'Fredoka','Trebuchet MS',system-ui,sans-serif;color:var(--ink);background:#1a1230;overflow-x:hidden}
+#bg{position:fixed;inset:-60px;background:center/cover no-repeat;filter:blur(26px) brightness(.55) saturate(1.2);z-index:-2}
+#lights{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+#lights i{position:absolute;border-radius:50%;filter:blur(3px);animation:tw var(--d) ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.12;transform:scale(.8)}to{opacity:.8;transform:scale(1.1)}}
+main{max-width:1260px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{margin:0;text-align:center;color:#fff;font-size:clamp(26px,5vw,42px);font-weight:600;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+.sub{text-align:center;color:#ffe9c4;margin:4px 0 18px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.layout{display:flex;gap:20px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.panel{width:300px;max-width:100%;background:rgba(255,246,232,.93);border-radius:18px;padding:16px;display:grid;gap:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.panel h2{margin:0 0 6px;font-size:15px;font-weight:600}
+.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pick{padding:0;border:3px solid transparent;border-radius:12px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:none}
+.pick img{width:100%;height:100%;object-fit:cover;display:block}
+.pick[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--cran)}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{font:inherit;font-weight:500;border:2px solid var(--pine);background:transparent;color:var(--pine);border-radius:12px;padding:8px 6px;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--pine);color:#fff}
+.btn.cta{background:var(--cran);border-color:var(--cran);color:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats{display:flex;justify-content:space-between;text-align:center}
+.stats span{font-size:13px}
+.stats b{display:block;font-size:22px;color:var(--cran);font-weight:600}
+button:focus-visible,#board:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stage{display:grid;justify-items:center;gap:14px}
+#board{position:relative;border:6px solid var(--cream);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);background:rgba(255,255,255,.12);touch-action:manipulation;user-select:none}
+.tile{position:absolute;background-image:var(--img);background-repeat:no-repeat;border-radius:5px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);cursor:pointer;transition:left .16s ease,top .16s ease,opacity .6s;display:grid;place-items:center;color:#fff;font-weight:600;font-size:var(--fs);text-shadow:0 1px 5px #000}
+.tile.gone{opacity:0;pointer-events:none}
+.num{display:none}.nums .num{display:block}
+.done .tile{box-shadow:none;border-radius:0}.done .num{display:none}
+.peek{position:absolute;inset:0;background-image:var(--img);background-size:100% 100%;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.peek.on{opacity:1}
+.win{background:var(--cream);border-radius:16px;padding:14px 18px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:360px}
+.win[hidden]{display:none}
+.win h3{margin:0 0 4px;font-size:22px;color:var(--cran)}
+.win p{margin:0 0 10px}
+.helpmsg{margin:0;min-height:1.3em;font-size:13px;line-height:1.3;text-align:center;color:var(--brown,#7a4122)}
+.tile.hint{z-index:5;animation:hintp .6s ease-in-out infinite alternate;box-shadow:inset 0 0 0 4px #ffd36b,0 0 20px 8px rgba(255,211,107,.9)}
+.tile.hint::after{content:attr(data-dir);position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--fs)*2.4);color:#fff;text-shadow:0 0 6px #000,0 0 12px #000;pointer-events:none}
+@keyframes hintp{from{transform:scale(1)}to{transform:scale(1.06)}}
+.fast .tile{transition-duration:.05s}
+@media (max-height:520px) and (orientation:landscape){
+  main{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+  h1{font-size:20px}.sub{display:none}
+  .layout{flex-wrap:nowrap;gap:12px;justify-content:center}
+  .panel{width:250px;max-height:calc(100vh - 44px);overflow-y:auto;padding:10px;gap:8px}
+  .panel h2{margin-bottom:3px}
+  .stats b{font-size:18px}
+  .btn{padding:6px 8px}
+}
+@media (prefers-reduced-motion:reduce){#lights i{animation:none;opacity:.45}.tile{transition:none}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="lights"></div>
+<main>
+  <h1>Christmas Sliding Puzzle</h1>
+  <p class="sub">Slide the tiles until the picture is whole again.</p>
+  <div class="layout">
+    <section class="panel">
+      <div><h2>Picture</h2><div class="picks" id="picks"></div></div>
+      <div><h2>Difficulty</h2><div class="levels" id="levels"></div></div>
+      <div class="stats"><span>Moves<b id="moves">0</b></span><span>Time<b id="time">0:00</b></span><span>Best time<b id="best">-</b></span></div>
+      <div class="row"><button class="btn cta" id="shuffle">New shuffle</button><button class="btn" id="peek">Hold to peek</button></div>
+      <div class="row"><button class="btn" id="hintBtn">Next move</button><button class="btn cta" id="solveBtn">Solve for me</button></div>
+      <p class="helpmsg" id="helpMsg"></p>
+      <div class="row"><button class="btn" id="nums" aria-pressed="false">Show numbers</button><button class="btn" id="musicBtn" aria-pressed="true">Music: On</button></div>
+    </section>
+    <section class="stage">
+      <div id="board" tabindex="0" aria-label="Sliding puzzle board. Use arrow keys or tap tiles to slide."></div>
+      <div class="win" id="win" hidden>
+        <h3>Merry Christmas! Puzzle solved</h3>
+        <p id="winText"></p>
+        <div class="row"><a class="btn cta" id="dl" style="text-decoration:none;display:block;text-align:center">Download picture</a><button class="btn" id="again">Play again</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const IMGS=[
+{id:'cabin',name:'Cozy cabin at sunset',w:1400,h:788,src:"assets/cabin.jpg"},
+{id:'tree',name:'Christmas tree under the moon',w:700,h:1400,src:"assets/tree.jpg"},
+{id:'workshop',name:"Santa's workshop",w:1400,h:788,src:"assets/workshop.jpg"},
+{id:'knit',name:'Knitted gingerbread cottage',w:529,h:941,src:"assets/knit.jpg"}
+];
+const LEVELS=[{n:3,name:'Easy'},{n:4,name:'Medium'},{n:5,name:'Hard'},{n:6,name:'Expert'}];
+const $=id=>document.getElementById(id);
+const board=$('board'),win=$('win');
+let img=IMGS[0],n=3,grid=[],empty=0,moves=0,secs=0,timer=null,solved=false,tiles=[],peekEl=null,assisted=false,solving=false,hintTile=null;
+
+// Blurred twinkling lights in the background
+(function(){const cols=['#ffd36b','#ff6b6b','#fff1c9','#7be0a4','#ffb347'],L=$('lights');
+for(let i=0;i<30;i++){const e=document.createElement('i'),s=10+Math.random()*40,c=cols[i%cols.length];
+e.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${s}px;height:${s}px;background:radial-gradient(circle,#fff 0,${c} 35%,transparent 72%);--d:${1.5+Math.random()*3}s;animation-delay:-${Math.random()*4}s`;L.appendChild(e);}})();
+
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const key=()=>`slidepuzzle:${img.id}:${n}`;
+function getBest(){try{return JSON.parse(localStorage.getItem(key()))}catch(e){return null}}
+function setBest(v){try{localStorage.setItem(key(),JSON.stringify(v))}catch(e){}}
+function showBest(){const b=getBest();$('best').textContent=b?fmt(b.secs):'-'}
+
+function fit(){
+  const a=img.w/img.h,wide=innerWidth>=760,land=innerHeight<520&&innerWidth>innerHeight;
+  const availW=land?innerWidth-310:Math.min(wide?innerWidth-360:innerWidth-32,760),availH=land?innerHeight-66:Math.max(280,innerHeight*.74);
+  const W=Math.min(availW-(land?12:0),availH*a),H=W/a;
+  board.style.width=(W+12)+'px';board.style.height=(H+12)+'px';
+  board.style.setProperty('--fs',Math.min(30,H/n*.35)+'px');
+}
+function build(){
+  board.innerHTML='';board.className=$('nums').getAttribute('aria-pressed')==='true'?'nums':'';
+  board.style.setProperty('--img',`url("${img.src}")`);tiles=[];
+  for(let i=0;i<n*n;i++){
+    const t=document.createElement('div'),r=Math.floor(i/n),c=i%n;
+    t.className='tile';t.dataset.id=i;t.style.width=100/n+'%';t.style.height=100/n+'%';
+    t.style.backgroundSize=`${n*100}% ${n*100}%`;t.style.backgroundPosition=`${c/(n-1)*100}% ${r/(n-1)*100}%`;
+    t.innerHTML=`<span class="num">${i+1}</span>`;tiles.push(t);board.appendChild(t);
+  }
+  peekEl=document.createElement('div');peekEl.className='peek';board.appendChild(peekEl);
+}
+function place(t,s){t.style.left=(s%n)*100/n+'%';t.style.top=Math.floor(s/n)*100/n+'%'}
+function render(){grid.forEach((id,s)=>{if(id>=0)place(tiles[id],s)});place(tiles[n*n-1],n*n-1)}
+const isSolved=()=>grid.every((id,s)=>s===n*n-1?id===-1:id===s);
+
+function shuffle(){
+  const total=n*n;grid=[...Array(total-1).keys(),-1];empty=total-1;let prev=-1;
+  for(let k=0;k<total*30;k++){
+    const r=Math.floor(empty/n),c=empty%n,o=[];
+    if(r>0)o.push(empty-n);if(r<n-1)o.push(empty+n);if(c>0)o.push(empty-1);if(c<n-1)o.push(empty+1);
+    const ch=o.filter(s=>s!==prev),s=ch[Math.random()*ch.length|0];
+    grid[empty]=grid[s];grid[s]=-1;prev=empty;empty=s;
+  }
+  if(isSolved())shuffle();
+}
+function reset(){
+  stopSolve();assisted=false;clearHint();
+  clearInterval(timer);timer=null;secs=0;moves=0;solved=false;win.hidden=true;
+  build();shuffle();tiles[n*n-1].classList.add('gone');render();fit();
+  $('moves').textContent=0;$('time').textContent='0:00';showBest();
+}
+function tryMove(s){
+  if(solved||s===empty)return;clearHint();
+  const r=Math.floor(s/n),c=s%n,er=Math.floor(empty/n),ec=empty%n;
+  if(r!==er&&c!==ec)return;
+  const d=r===er?(c<ec?1:-1):(r<er?n:-n);
+  for(let k=empty;k!==s;k-=d)grid[k]=grid[k-d];
+  grid[s]=-1;empty=s;moves++;$('moves').textContent=moves;
+  if(!timer)timer=setInterval(()=>{secs++;$('time').textContent=fmt(secs)},1000);
+  render();if(isSolved())finish();
+}
+function finish(){
+  solved=true;clearInterval(timer);timer=null;
+  tiles[n*n-1].classList.remove('gone');board.classList.add('done');
+  const b=getBest(),isBest=!assisted&&(!b||secs<b.secs);if(isBest)setBest({secs,moves});
+  $('winText').textContent=assisted?`Solved with a little help in ${moves} moves.`:`${moves} moves in ${fmt(secs)}.`+(isBest?' New best time!':'');
+  $('helpMsg').textContent='';
+  $('dl').href=img.src;$('dl').download=`christmas-${img.id}.jpg`;
+  showBest();win.hidden=false;
+}
+board.addEventListener('click',e=>{if(solving)return;const t=e.target.closest('.tile');if(t)tryMove(grid.indexOf(+t.dataset.id))});
+document.addEventListener('keydown',e=>{
+  if(solving)return;
+  const r=Math.floor(empty/n),c=empty%n;let s=-1;
+  if(e.key==='ArrowLeft'&&c<n-1)s=empty+1;
+  else if(e.key==='ArrowRight'&&c>0)s=empty-1;
+  else if(e.key==='ArrowUp'&&r<n-1)s=empty+n;
+  else if(e.key==='ArrowDown'&&r>0)s=empty-n;
+  if(e.key.startsWith('Arrow')){e.preventDefault();if(s>=0)tryMove(s)}
+});
+
+// ---------- Helper: solver, hint and auto-solve ----------
+// Solves row by row (then column by column), tracking one or two tiles at a time with a small search.
+function planSolve(){
+  const N=n*n,st=grid.slice();let blank=st.indexOf(-1);const out=[],fixed=new Array(N).fill(false);
+  const nb=p=>{const r=(p/n)|0,c=p%n,o=[];if(r>0)o.push(p-n);if(r<n-1)o.push(p+n);if(c>0)o.push(p-1);if(c<n-1)o.push(p+1);return o};
+  const mv=p=>{st[blank]=st[p];st[p]=-1;out.push(p);blank=p};
+  function group(ids,targets){
+    const k=ids.length,size=k===1?N*N:N*N*N,par=new Int32Array(size).fill(-2),via=new Int32Array(size);
+    const enc=(ps,b)=>k===1?ps[0]*N+b:(ps[0]*N+ps[1])*N+b;
+    const p0=ids.map(t=>st.indexOf(t)),isGoal=ps=>ps.every((p,i)=>p===targets[i]);
+    if(isGoal(p0))return;
+    const sk=enc(p0,blank);par[sk]=-1;const Q=[[p0,blank,sk]];let goal=-1;
+    for(let qi=0;qi<Q.length&&goal<0;qi++){
+      const [ps,b,key]=Q[qi];
+      for(const q of nb(b)){
+        if(fixed[q])continue;const nps=ps.map(p=>p===q?b:p),nk=enc(nps,q);
+        if(par[nk]!==-2)continue;par[nk]=key;via[nk]=q;
+        if(isGoal(nps)){goal=nk;break}Q.push([nps,q,nk]);
+      }
+    }
+    if(goal<0)throw new Error('no route');
+    const seq=[];for(let x=goal;par[x]!==-1;x=par[x])seq.push(via[x]);seq.reverse().forEach(mv);
+  }
+  try{
+    let r0=0;
+    while(n-r0>2){
+      for(let c=0;c<n-2;c++){const id=r0*n+c;group([id],[id]);fixed[id]=true}
+      const a=r0*n+n-2,b=r0*n+n-1;group([a,b],[a,b]);fixed[a]=fixed[b]=true;r0++;
+    }
+    for(let c=0;c<n-2;c++){const a=(n-2)*n+c,b=(n-1)*n+c;group([a,b],[a,b]);fixed[a]=fixed[b]=true}
+    // last 2x2 block: try every sequence of slides (only 12 arrangements)
+    const cells=[(n-2)*n+n-2,(n-2)*n+n-1,(n-1)*n+n-2,(n-1)*n+n-1],adj=[[1,2],[0,3],[0,3],[1,2]];
+    const goalKey=[cells[0],cells[1],cells[2],-1].join(),startArr=cells.map(c=>st[c]);
+    const seen=new Map([[startArr.join(),null]]),Q=[startArr];let found=startArr.join()===goalKey?startArr.join():null;
+    for(let qi=0;qi<Q.length&&!found;qi++){
+      const s=Q[qi],bi=s.indexOf(-1);
+      for(const j of adj[bi]){const t=s.slice();t[bi]=t[j];t[j]=-1;const k=t.join();if(seen.has(k))continue;seen.set(k,{from:s.join(),cell:cells[j]});Q.push(t);if(k===goalKey){found=k;break}}
+    }
+    if(!found)throw new Error('no final');
+    const seq=[];for(let k=found;seen.get(k);k=seen.get(k).from)seq.push(seen.get(k).cell);seq.reverse().forEach(mv);
+    if(!st.every((v,i)=>i===N-1?v===-1:v===i))throw new Error('bad plan');
+    return out;
+  }catch(e){return null}
+}
+function clearHint(){if(hintTile){hintTile.classList.remove('hint');delete hintTile.dataset.dir;hintTile=null}if(!solving)$('helpMsg').textContent=''}
+function showHint(){
+  if(solved||solving)return;clearHint();
+  const pl=planSolve();if(!pl||!pl.length){$('helpMsg').textContent='No hint available.';return}
+  const p=pl[0],t=tiles[grid[p]];
+  t.dataset.dir=p===empty-1?'\u2192':p===empty+1?'\u2190':p===empty-n?'\u2193':'\u2191';
+  t.classList.add('hint');hintTile=t;
+  $('helpMsg').textContent=`Slide the glowing tile into the empty space (about ${pl.length} moves left on this route).`;
+}
+function stopSolve(){solving=false;$('solveBtn').textContent='Solve for me';board.classList.remove('fast');if(!solved&&$('helpMsg').textContent==='Solving...')$('helpMsg').textContent=''}
+function autoSolve(){
+  if(solving){stopSolve();return}
+  if(solved)return;
+  const pl=planSolve();if(!pl||!pl.length)return;
+  clearHint();assisted=true;solving=true;$('solveBtn').textContent='Stop';$('helpMsg').textContent='Solving...';
+  const delay=Math.max(25,Math.min(240,9000/pl.length));board.classList.toggle('fast',delay<110);
+  let i=0;
+  (function step(){if(!solving)return;if(i>=pl.length||solved){stopSolve();return}tryMove(pl[i++]);setTimeout(step,delay)})();
+}
+$('hintBtn').onclick=showHint;$('solveBtn').onclick=autoSolve;
+
+// Controls
+IMGS.forEach(im=>{const b=document.createElement('button');b.className='pick';b.title=im.name;b.setAttribute('aria-label',im.name);
+  b.innerHTML=`<img src="${im.src}" alt="">`;b.onclick=()=>setImage(im);im.btn=b;$('picks').appendChild(b)});
+LEVELS.forEach(l=>{const b=document.createElement('button');b.className='btn';b.textContent=`${l.name} ${l.n}×${l.n}`;
+  b.onclick=()=>{n=l.n;mark();reset()};l.btn=b;$('levels').appendChild(b)});
+function mark(){IMGS.forEach(i=>i.btn.setAttribute('aria-pressed',i===img));LEVELS.forEach(l=>l.btn.setAttribute('aria-pressed',l.n===n))}
+function setImage(im){img=im;$('bg').style.backgroundImage=`url("${im.src}")`;mark();reset()}
+$('shuffle').onclick=reset;$('again').onclick=reset;
+$('nums').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);board.classList.toggle('nums',on)};
+const pk=$('peek');
+['pointerdown'].forEach(ev=>pk.addEventListener(ev,()=>peekEl.classList.add('on')));
+['pointerup','pointerleave','pointercancel'].forEach(ev=>pk.addEventListener(ev,()=>peekEl.classList.remove('on')));
+pk.addEventListener('contextmenu',e=>e.preventDefault());
+const refit=()=>{fit();clearTimeout(refit.a);clearTimeout(refit.b);refit.a=setTimeout(fit,150);refit.b=setTimeout(fit,500)};addEventListener('resize',refit);addEventListener('orientationchange',refit);
+// ---------- Music (own on/off button) ----------
+const MUSIC_SRC="assets/music.mp3";
+const music=new Audio();music.loop=true;music.preload='auto';music.volume=.4;
+let musicOn=true,heard=false,needPlay=false;
+try{musicOn=localStorage.getItem('slidepuzzle:music')!=='0'}catch(e){}
+(async()=>{try{const r=await fetch(MUSIC_SRC);music.src=URL.createObjectURL(await r.blob())}catch(e){music.src=MUSIC_SRC}syncMusic()})();
+function syncMusic(){
+  if(musicOn&&heard){const p=music.play();if(p)p.catch(()=>{needPlay=true})}else music.pause();
+  const b=$('musicBtn');b.textContent=musicOn?'Music: On':'Music: Off';b.setAttribute('aria-pressed',musicOn);
+}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,e=>{heard=true;if(e.target.closest&&e.target.closest('#musicBtn'))return;if(musicOn&&(music.paused||needPlay)){needPlay=false;syncMusic()}},true));
+$('musicBtn').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('slidepuzzle:music',musicOn?1:0)}catch(e){}heard=true;syncMusic()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)music.pause();else syncMusic()});
+syncMusic();
+setImage(IMGS[0]);
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
